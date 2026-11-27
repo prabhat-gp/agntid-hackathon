@@ -60,6 +60,8 @@ class Gateway:
         return payload.get('result',{})
     def call(self,context,name,args):
         if self.mode=='local': return self.tools.call(context,name,args)
+        # Never attribute a local-guard or transport denial to AgntID (AGENTS.md labeling rule).
+        source='Gateway transport (fail-closed)'
         try:
             self._ensure_session(context)
             wire_args=dict(args)
@@ -68,7 +70,8 @@ class Gateway:
             result=self.rpc(context,'tools/call',{'name':self.prefix+name,'arguments':wire_args})
             if result.get('isError'):
                 text=str(result.get('content'))[:400]
-                raise Denied('AgntID/upstream tool denied: '+text)
+                source='local development guard (upstream tool server)' if 'local development guard' in text else 'AgntID runtime (unverified attribution)'
+                raise Denied('Upstream tool call denied: '+text)
             value=result.get('structuredContent')
             if value is None: value=json.loads(next(c['text'] for c in result['content'] if c['type']=='text'))
             corr=result.get('correlation_id') or (value.get('correlation_id') if isinstance(value,dict) else None)
@@ -77,7 +80,7 @@ class Gateway:
             return value
         except Exception as exc:
             with self.tools.store.db(True) as db:
-                self.tools.store.event(db,context.case_id,{'stage':context.agent,'tool':name,'source':'AgntID runtime','allowed':False,'reason':str(exc),'task_id':self.tasks.get(context.case_id)})
+                self.tools.store.event(db,context.case_id,{'stage':context.agent,'tool':name,'source':source,'allowed':False,'reason':str(exc),'task_id':self.tasks.get(context.case_id)})
             raise Denied(str(exc)) from exc
     def notify(self,context,method,params):
         headers={'Content-Type':'application/json','Accept':'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18','X-Agntid-Case':context.case_id,'X-Agntid-Agent':context.agent}

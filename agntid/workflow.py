@@ -1,4 +1,4 @@
-import re, json, threading
+import re, json, threading, inspect
 from . import policy
 from .model import default_model, ModelUnavailable
 from .tools import Context, Denied, action_for, specs
@@ -13,9 +13,10 @@ class Squad:
     def lock(self,id_):
         with self.mutex: return self.locks.setdefault(id_,threading.Lock())
     def _infer(self,role,payload,conversation_id=None):
-        if conversation_id:
-            try: return self.model.infer(role,payload,conversation_id=conversation_id)
-            except TypeError: pass
+        # Decide by signature, not by catching TypeError: a TypeError raised inside infer()
+        # (e.g. malformed model output) must not be swallowed and silently re-run.
+        if conversation_id and 'conversation_id' in inspect.signature(self.model.infer).parameters:
+            return self.model.infer(role,payload,conversation_id=conversation_id)
         return self.model.infer(role,payload)
     def specialist(self,role,case,payload,data):
         evidence=[]
@@ -118,7 +119,9 @@ class Squad:
                 if self.store.case(id_)['state']=='EXECUTED': return self.store.case(id_)
                 data['error']=str(exc); data['reply']='Tool access denied. No requested action was executed.'
                 self.store.update(id_,'DENIED',data); return self.store.case(id_)
-            except (ModelUnavailable,OSError,ValueError,KeyError) as exc:
+            except Exception as exc:
+                # Any other failure (malformed model output, unexpected types) must still leave a
+                # persisted, retryable state instead of a case stuck mid-workflow.
                 if self.store.case(id_)['state']=='EXECUTED': return self.store.case(id_)
                 data['error']=str(exc); data['reply']='Workflow paused after an error; retry is available. No paid inference fallback.'
                 self.store.update(id_,'FAILED',data); return self.store.case(id_)
@@ -129,11 +132,20 @@ class Squad:
         action=case['data'].get('action')
         if not action: raise Denied('No proposed action')
         name={'reversal':'request_reversal','fraud_hold':'request_fraud_hold','escalation':'create_escalation'}[action['kind']]
-        result=self.gateway.call(Context(id_,'Resolution'),name,action)
-        persisted=self.gateway.call(Context(id_,'Resolution'),'get_action_receipt',{})
+        # Approval-time execution happens after run() closed its task; open one so every
+        # remote write still carries agntid_task_id (local mode: no-op).
+        own_task=self.gateway.mode!='local' and id_ not in self.gateway.tasks
+        if own_task:
+            self.gateway.open_task(id_,'upi-master:v1','operator-1',f"Execute the approved sandbox {action['kind']} for UPI dispute case {id_} (customer {case['customer_id']}, UTR {action['utr']}).")
+        try:
+            result=self.gateway.call(Context(id_,'Resolution'),name,action)
+            persisted=self.gateway.call(Context(id_,'Resolution'),'get_action_receipt',{})
+        finally:
+            if own_task: self.gateway.close_task(id_)
         if persisted.get('id')!=result.get('receipt_id') or persisted.get('action_hash')!=digest(action):
             raise Denied('Execution receipt could not be reconciled; inspect persisted state before retry')
         if action['kind']=='fraud_hold' and not result.get('replayed'):
             # Hold receipt explicitly marks escalation as a local draft, not external delivery.
             with self.store.db(True) as db: self.store.event(db,id_,{'stage':'Resolution','escalation':'Local fraud escalation recorded','external_submission':False})
-        return self.store.case(id_) if self.gateway.mode=='local' else {'receipt':result,'case':self.store.case(id_)}
+        # Same shape in every gateway mode; the receipt is persisted in case data.
+        return self.store.case(id_)

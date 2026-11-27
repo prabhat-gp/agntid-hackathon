@@ -154,11 +154,13 @@ class MCPHandler(BaseHTTPRequestHandler):
             name = params.get('name', '')
             raw_args = params.get('arguments') or {}
             clean_args = _strip_agntid_fields(raw_args)
-            case_id = self.headers.get('X-Agntid-Case') or clean_args.get('case_id', '')
-            agent = self.headers.get('X-Agntid-Agent') or clean_args.get('requester_agent', 'Resolution')
-            if agent not in ('Intake', 'Policy', 'Resolution'):
-                agent = 'Resolution'
+            # Identity and case scope come only from host-set headers, never from model-controlled
+            # arguments, and an unknown or missing agent is denied rather than promoted to Resolution.
+            case_id = self.headers.get('X-Agntid-Case', '')
+            agent = self.headers.get('X-Agntid-Agent', '')
             try:
+                if not case_id or agent not in ('Intake', 'Policy', 'Resolution'):
+                    raise Denied('Host-provided case and agent identity required')
                 result = self.app.tools.call(Context(case_id, agent), name, clean_args)
                 return self._reply(200, {
                     'jsonrpc': '2.0',
@@ -174,7 +176,7 @@ class MCPHandler(BaseHTTPRequestHandler):
                     'jsonrpc': '2.0',
                     'id': rpc_id,
                     'result': {
-                        'content': [{'type': 'text', 'text': json.dumps({'denied': str(exc)})}],
+                        'content': [{'type': 'text', 'text': json.dumps({'denied': str(exc), 'source': 'local development guard'})}],
                         'isError': True,
                     },
                 })
@@ -196,6 +198,8 @@ def main():
     args = parser.parse_args()
 
     app = MCPApp(data_dir=args.data_dir, api_key=args.api_key, drift_demo=args.drift_demo)
+    if not app.api_key and args.host not in ('127.0.0.1', 'localhost', '::1'):
+        parser.error('Refusing to bind a non-loopback host without --api-key / AGNTID_UPI_API_KEY')
     server = ThreadingHTTPServer((args.host, args.port), MCPHandler)
     server.app = app
     print(f'UPI MCP Server listening on http://{args.host}:{args.port}/mcp (drift_demo={app.drift_demo})', flush=True)

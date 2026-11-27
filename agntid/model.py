@@ -17,6 +17,17 @@ OUTPUT_SCHEMA={'type':'object','properties':{
  'tool_calls':{'type':'array','items':{'type':'object','properties':{'name':{'type':'string'},'arguments_json':{'type':'string'}},'required':['name','arguments_json'],'additionalProperties':False}}
  },'required':['issue','utr','confidence','explanation','path','tool_calls'],'additionalProperties':False}
 
+def valid_result(result):
+    """Type-check a specialist result so malformed output fails as ModelUnavailable, not TypeError."""
+    if not isinstance(result,dict) or set(result)!=set(OUTPUT_SCHEMA['required']): return False
+    props=OUTPUT_SCHEMA['properties']
+    if not all(isinstance(result[k],str) for k in ('issue','utr','explanation','path')): return False
+    if result['issue'] not in props['issue']['enum'] or result['path'] not in props['path']['enum']: return False
+    c=result['confidence']
+    if isinstance(c,bool) or not isinstance(c,(int,float)) or not 0<=c<=1: return False
+    calls=result['tool_calls']
+    return isinstance(calls,list) and all(isinstance(t,dict) and set(t)=={'name','arguments_json'} and all(isinstance(v,str) for v in t.values()) for t in calls)
+
 def specialist_instructions(role):
     return (
         f'You are the {role} specialist in a sandbox UPI dispute team. Return only schema JSON. '
@@ -72,7 +83,7 @@ class AgyModel:
         if envelope.get('status')!='SUCCESS':
             raise ModelUnavailable('Antigravity CLI inference failed: '+str(envelope.get('error') or envelope.get('status'))[:400])
         result=envelope.get('structured_output')
-        if not isinstance(result,dict) or set(result)!=set(OUTPUT_SCHEMA['required']) or not 0<=result['confidence']<=1:
+        if not valid_result(result):
             raise ModelUnavailable('Invalid specialist result from Antigravity CLI')
         result=dict(result)
         result['_provider']=self.provider_label
@@ -159,7 +170,7 @@ class CodexModel:
                         if finished.get('status')!='completed': raise ModelUnavailable('ChatGPT plan turn failed: '+str(finished.get('error'))[:500])
                         if not outputs: raise ModelUnavailable('Completed turn had no structured result')
                         result=json.loads(outputs[-1])
-                        if set(result)!=set(OUTPUT_SCHEMA['required']) or not 0<=result['confidence']<=1: raise ModelUnavailable('Invalid specialist result')
+                        if not valid_result(result): raise ModelUnavailable('Invalid specialist result')
                         result['_provider']='ChatGPT plan / Codex app-server'
                         result['_turn_id']=turn_id
                         return result

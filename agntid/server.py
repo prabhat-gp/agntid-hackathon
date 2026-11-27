@@ -10,6 +10,7 @@ from .gateway import Gateway
 from .workflow import Squad
 from .comparison import compare
 from .scenarios import SCENARIOS, run_scenario
+from .mcp_server import _strip_agntid_fields
 
 ROOT=Path(__file__).resolve().parent.parent
 
@@ -104,7 +105,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(body['complaint'],str) or not 1<=len(body['complaint'])<=12000: raise ValueError('Complaint must be 1–12000 characters')
                 if not isinstance(body['request_key'],str) or not 1<=len(body['request_key'])<=100: raise ValueError('Invalid request key')
                 id_,fresh=self.app.store.create(body['customer_id'],body['complaint'],body['mode'],body['today'],body['request_key'])
-                if fresh: self.app.start(id_)
+                if fresh:
+                    try: self.app.start(id_)
+                    except Denied as exc:
+                        # Never leave a created case stranded in NEW: mark it retryable.
+                        self.app.store.update(id_,'FAILED',{'error':str(exc),'reply':'Workflow queue was full; retry is available.'})
+                        raise
                 return self.reply(202,{'case_id':id_,'created':fresh})
             if path=='/api/approve':
                 if set(body)!= {'case_id','action_hash'}: raise Denied('Only case ID and reviewed action hash accepted; identity comes from login')
@@ -148,9 +154,9 @@ class Handler(BaseHTTPRequestHandler):
         elif method=='tools/list': result={'tools':specs()}
         elif method=='tools/call':
             try:
-                result_value=self.app.tools.call(context,params['name'],params.get('arguments',{}))
+                result_value=self.app.tools.call(context,params['name'],_strip_agntid_fields(params.get('arguments',{})))
                 result={'content':[{'type':'text','text':json.dumps(result_value)}],'structuredContent':result_value,'isError':False}
-            except (Denied,ValueError,KeyError) as exc: result={'content':[{'type':'text','text':str(exc)}],'isError':True}
+            except (Denied,ValueError,KeyError) as exc: result={'content':[{'type':'text','text':json.dumps({'denied':str(exc),'source':'local development guard'})}],'isError':True}
         else: return self.reply(200,{'jsonrpc':'2.0','id':id_,'error':{'code':-32601,'message':'Method not found'}})
         self.reply(200,{'jsonrpc':'2.0','id':id_,'result':result})
 

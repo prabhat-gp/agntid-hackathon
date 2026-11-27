@@ -3,7 +3,7 @@
 Build only in this directory. `/Users/admin/Desktop/nureon-ai` and `/Users/admin/Desktop/neathack-upi` are read-only reference.
 
 - Goal: UPI dispute squad (master + Intake, Policy & Risk, Resolution) for the AgntID Agent Security Challenge, 28 Nov 2026, Track 1. See README.md for design, checklist and handoff.
-- Models: Gemini via the Google-signed-in Antigravity CLI (`agy`, Google AI Pro plan quota), as specified in README §6a. Codex is out of credits; keep its adapter only as an optional fallback. No paid API keys, copied secrets or browser scraping.
+- Models: Gemini via the Google-signed-in Antigravity CLI (`agy`, Google AI Pro plan quota), as specified in README §10. Codex is out of credits; keep its adapter only as an optional fallback. No paid API keys, copied secrets or browser scraping.
 - Every agent tool call goes through the gateway. Once AgntID is configured, failures fail closed with no local fallback. Local enforcement is always labelled local, never AgntID.
 - AgntID is the star: every on-screen block, limit and approval must come from AgntID and be visible in its portal. App-side checks are a hidden backstop, labelled "local" if ever shown. No two-approver rule in the demo.
 - Trusted identity and prompt come from application code, never model output. The customer complaint is untrusted data.

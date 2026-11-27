@@ -43,7 +43,7 @@ A realistic bank-operations AI agent that resolves UPI payment complaints and ca
 | Standalone UPI MCP server (`agntid/mcp_server.py`, `:8767`, static key, `--drift-demo`) | ✅ Code done |
 | Scenario runner S1–S6 (CLI + dashboard tab), evidence JSON | ✅ Done (offline replay verified in browser) |
 | Rebuilt dashboard; optional no-login mode (`AGNTID_DEMO_NO_LOGIN=1`) | ✅ Done |
-| Tests | ✅ 46/46 passing |
+| Tests | ✅ 53/53 passing |
 | **Real AgntID runtime in the loop** | ❌ Not yet: event-day Phase B0/B |
 | **"AgntID is the star" changes (§5 list)** | ❌ Not yet |
 
@@ -211,7 +211,7 @@ Python 3.11+, no packages, no API key.
 
 ```sh
 cd agntid-hackathon
-python3 -m unittest discover -s tests            # 46 tests
+python3 -m unittest discover -s tests            # 53 tests
 AGNTID_DEMO_NO_LOGIN=1 python3 -m agntid.server --port 8766 --data-dir /tmp/agntid-fresh
 ```
 Open `http://127.0.0.1:8766`. With `AGNTID_DEMO_NO_LOGIN=1` there is no login and the role is chosen in the UI (self-asserted, so reviewer identity is not authenticated: say so if shown). Without the flag, paste the operator token printed in the terminal. Use *Offline example* for deterministic runs with no AI, *Live agents* for real model calls.

@@ -39,7 +39,7 @@ def _unpack_action(name, args):
     return args
 
 def validate(name, args):
-    if name not in FIELDS: raise Denied('Unknown tool')
+    if not isinstance(name,str) or name not in FIELDS: raise Denied('Unknown tool')
     args=_unpack_action(name,args)
     if not isinstance(args,dict) or set(args)!=set(FIELDS[name]): raise Denied('Invalid tool fields')
     for key,typ in FIELDS[name].items():
@@ -64,6 +64,7 @@ class Tools:
                 case=self.store.case(context.case_id,db)
                 if context.agent not in ('Intake','Policy','Resolution'): raise Denied('Unknown host identity')
                 if name in WRITES and context.agent!='Resolution': raise Denied('Read-only specialist cannot write')
+                if name not in ROLE_TOOLS[context.agent]: raise Denied(context.agent+' is not permitted to call '+name)
                 if name=='get_complaint':
                     result={'case_id':case['id'],'customer_id':case['customer_id'],'complaint':case['complaint'],'untrusted_data':True}
                 elif name=='get_policy_section':
