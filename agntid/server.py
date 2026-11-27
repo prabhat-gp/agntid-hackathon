@@ -46,7 +46,13 @@ class Handler(BaseHTTPRequestHandler):
         if host not in allowed: raise Denied('Invalid Host header')
         origin=self.headers.get('Origin')
         if origin and origin not in {'http://'+h for h in allowed}: raise Denied('Cross-origin request denied')
-    def identity(self): return self.app.auth.identity(self.headers.get('Authorization',''))
+    def identity(self):
+        auth=self.headers.get('Authorization','')
+        if not auth and os.environ.get('AGNTID_DEMO_NO_LOGIN')=='1':
+            # Explicit local demo switch: role is self-asserted, so reviewer separation is NOT authenticated.
+            role=self.headers.get('X-Demo-Role','operator')
+            return role if role in ('operator','reviewer-one','reviewer-two') else 'operator'
+        return self.app.auth.identity(auth)
     def body(self):
         length=int(self.headers.get('Content-Length','0'))
         if length<1 or length>64000: raise ValueError('Body length must be 1–64000 bytes')
