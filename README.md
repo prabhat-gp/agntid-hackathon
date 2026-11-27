@@ -168,7 +168,20 @@ curl -fsS http://localhost:8080/ready
 
 ---
 
-## 10. Model provider: Gemini via Antigravity CLI
+## 10. Model providers (no API keys)
+
+Select with `AGNTID_PROVIDER`; the UI shows the active provider.
+
+| Value | Uses | Model (`AGNTID_MODEL`) | Where |
+|---|---|---|---|
+| `auto` (default) | `agy` if installed, else `claude`, else fails closed | per provider | anywhere |
+| `agy` | Antigravity CLI, Google AI Pro quota | default `gemini-3.8-flash-low` | old Mac |
+| `claude` | Claude Code CLI (`claude -p`), the machine's signed-in Claude subscription | default `haiku`; `sonnet` / `opus` for the recording | new MacBook |
+| `codex` | Codex app-server (credits exhausted) | — | fallback only |
+
+**Claude adapter** (`ClaudeCodeModel`): `claude -p` with `--json-schema`, `--tools ""`, an empty `--strict-mcp-config`, `--setting-sources ""`, `--disable-slash-commands`, `--no-session-persistence` and a role system prompt. It runs in an empty temp dir with a restricted env; `ANTHROPIC_*` is never passed, so it cannot fall back to a paid API key. Any `permission_denials` reject the result. Optional per-call cap: `AGNTID_CLAUDE_MAX_USD=0.05`. Verified Nov 28: S1 live on Haiku reached EXECUTED in 31 s.
+
+### Gemini via Antigravity CLI
 
 Codex credits are exhausted. The Google AI Pro (student) plan has no Gemini API credits, but **Antigravity CLI** (`agy`, signed in with Google) runs headless on the plan's quota with no API key. Probe on Nov 28 returned schema-valid JSON in ~5 s model time / 12 s wall, ~9.8k input tokens per call.
 
@@ -210,14 +223,14 @@ Docker is needed **only** for the AgntID runtime. This laptop cannot run Docker,
 
 | | This laptop (old Mac) | New MacBook (friend's Claude account) |
 |---|---|---|
-| Has | `agy` (Gemini, signed in), video tools (`~/bin/ffmpeg`, whisper venv, Shorts engine) | Docker, Claude Code. **No `agy`** |
+| Has | `agy` (Gemini, signed in), video tools (`~/bin/ffmpeg`, whisper venv, Shorts engine) | Docker, Claude Code (owner's Claude account). **No `agy`** |
 | Does | All implementation and tests; **live Gemini agent runs** (local gateway); fake-runtime test of the AgntID path; video build | **Real AgntID runtime** + UPI tool server + app on the same machine; S1–S6 through AgntID; portal captures |
 | Proves | Live inference (the agents really reason and pick tools) | Live AgntID enforcement |
 
 **Rules for the new MacBook**
 - Run the app, the tool server and the runtime **on that one machine**. The runtime reaches the tool server at `http://host.docker.internal:8767/mcp`. Don't split the runtime and the app across laptops over Wi-Fi.
-- Agents run in **Offline replay** mode there: fixed agent decisions, but every tool call is real and goes through AgntID. Label it on screen and in the submission: "agent decisions replayed; live Gemini runs verified separately".
-- Optional: a Claude adapter (`AGNTID_PROVIDER=claude`, `claude -p` with JSON output) for live agents there. Only with the laptop owner's OK. Not built yet.
+- If live agents are not used for a run, label it on screen and in the submission: "agent decisions replayed".
+- **Live agents there use the owner's Claude account** (the user has the owner's OK): `AGNTID_PROVIDER=claude` (or leave the default `auto`, which picks `claude` when `agy` is missing). Choose *Live agents* in the UI. Offline replay remains available if credits run low.
 - Bootstrap token and tool-server key are typed by the user there; never committed.
 - Captures go to `video/captures/<scenario>/` and evidence JSON to `video/evidence/`. Commit and push them so this laptop can build the video.
 - Context travels **only through this repo** (`README.md`, `AGENTS.md`, `VIDEO.md`). Read all three first.
@@ -230,7 +243,7 @@ Python 3.11+, no packages, no API key.
 
 ```sh
 cd agntid-hackathon
-python3 -m unittest discover -s tests            # 53 tests
+python3 -m unittest discover -s tests            # 58 tests
 AGNTID_DEMO_NO_LOGIN=1 python3 -m agntid.server --port 8766 --data-dir /tmp/agntid-fresh
 ```
 Open `http://127.0.0.1:8766`. With `AGNTID_DEMO_NO_LOGIN=1` there is no login and the role is chosen in the UI (self-asserted, so reviewer identity is not authenticated: say so if shown). Without the flag, paste the operator token printed in the terminal. Use *Offline example* for deterministic runs with no AI, *Live agents* for real model calls.

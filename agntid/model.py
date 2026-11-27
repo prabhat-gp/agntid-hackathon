@@ -1,5 +1,5 @@
-"""Antigravity CLI (agy) model adapter using signed-in Google AI Pro quota; no API keys.
-CodexModel is retained as an optional fallback.
+"""Model adapters (no API keys): Antigravity CLI `agy` (Gemini, Google AI Pro quota), Claude Code CLI `claude -p`
+(signed-in Claude subscription of the machine), and Codex as an optional fallback. Select with AGNTID_PROVIDER.
 Specialists emit typed JSON tool proposals; the application dispatches through its gateway.
 """
 import json, os, shutil, subprocess, tempfile, threading, queue, time
@@ -47,6 +47,7 @@ class AgyModel:
     @property
     def provider_label(self):
         return f'{self.model} via Antigravity CLI'
+    usage_url='https://gemini.google.com/usage'
     def command(self,prompt,conversation_id=None):
         cmd=[
             self.binary,
@@ -91,9 +92,73 @@ class AgyModel:
         result['_turn_id']=envelope.get('conversation_id','')
         return result
 
+DEFAULT_CLAUDE_MODEL='haiku'
+
+class ClaudeCodeModel:
+    """Headless Claude Code CLI (`claude -p`) adapter using the signed-in Claude subscription of the machine it runs on.
+    No API key: ANTHROPIC_* variables are never passed. Built-in tools, MCP servers, settings, hooks, skills and
+    session files are all disabled; the model only returns schema JSON. Stateless: the workflow resends full context each step."""
+    def __init__(self,model=None,timeout=120,binary=None):
+        self.model=model or os.environ.get('AGNTID_MODEL') or DEFAULT_CLAUDE_MODEL
+        self.timeout=timeout
+        self.binary=binary or os.environ.get('CLAUDE_BIN') or shutil.which('claude') or str(Path.home()/'.local'/'bin'/'claude')
+        self.budget=os.environ.get('AGNTID_CLAUDE_MAX_USD')   # optional per-call spend cap
+    @property
+    def provider_label(self):
+        return f'Claude {self.model} via Claude Code CLI'
+    usage_url='https://claude.ai/settings/usage'
+    def command(self,role,payload):
+        cmd=[
+            self.binary,'-p','Input JSON:\n'+json.dumps(payload),
+            '--model',self.model,
+            '--system-prompt',specialist_instructions(role),
+            '--output-format','json',
+            '--json-schema',json.dumps(OUTPUT_SCHEMA),
+            '--tools','',
+            '--strict-mcp-config','--mcp-config','{"mcpServers":{}}',
+            '--setting-sources','',
+            '--disable-slash-commands',
+            '--no-session-persistence',
+        ]
+        if self.budget: cmd+=['--max-budget-usd',str(self.budget)]
+        return cmd
+    def infer(self,role,payload):
+        env={k:v for k,v in os.environ.items() if k in ('HOME','PATH','TMPDIR','USER','LOGNAME','LANG','LC_ALL','CLAUDE_CONFIG_DIR')}
+        with tempfile.TemporaryDirectory(prefix='agntid-claude-') as cwd:
+            try:
+                proc=subprocess.run(self.command(role,payload),cwd=cwd,env=env,capture_output=True,text=True,timeout=self.timeout)
+            except subprocess.TimeoutExpired as exc:
+                raise ModelUnavailable(f'Claude Code CLI ({self.model}) timed out. Retry later; no paid fallback.') from exc
+            except OSError as exc:
+                raise ModelUnavailable(f'Claude Code CLI unavailable ({self.binary}): {exc}') from exc
+        try:
+            envelope=json.loads(proc.stdout)
+        except ValueError as exc:
+            detail=(proc.stderr or proc.stdout or '').strip()[:300]
+            raise ModelUnavailable(f'Claude Code CLI exited {proc.returncode} without JSON: {detail}') from exc
+        if proc.returncode!=0 or envelope.get('is_error') or envelope.get('subtype')!='success':
+            raise ModelUnavailable('Claude Code CLI inference failed: '+str(envelope.get('result') or envelope.get('subtype'))[:400])
+        if envelope.get('permission_denials'):
+            raise ModelUnavailable('Claude Code CLI attempted a built-in tool; inference rejected')
+        result=envelope.get('structured_output')
+        if not valid_result(result):
+            raise ModelUnavailable('Invalid specialist result from Claude Code CLI')
+        result=dict(result)
+        result['_provider']=self.provider_label
+        result['_model']=self.model
+        result['_turn_id']=envelope.get('session_id','')
+        return result
+
 def default_model():
-    if os.environ.get('AGNTID_PROVIDER','agy').lower()=='codex':
-        return CodexModel()
+    """AGNTID_PROVIDER: agy | claude | codex | auto (default).
+    auto → agy if installed (Gemini on the old Mac), else claude if installed (the new MacBook), else agy (fails closed)."""
+    provider=os.environ.get('AGNTID_PROVIDER','auto').lower()
+    if provider=='codex': return CodexModel()
+    if provider=='claude': return ClaudeCodeModel()
+    if provider=='agy': return AgyModel()
+    if provider!='auto': raise ValueError('AGNTID_PROVIDER must be agy, claude, codex or auto')
+    if os.environ.get('AGY_BIN') or shutil.which('agy') or (Path.home()/'.local'/'bin'/'agy').exists(): return AgyModel()
+    if os.environ.get('CLAUDE_BIN') or shutil.which('claude') or (Path.home()/'.local'/'bin'/'claude').exists(): return ClaudeCodeModel()
     return AgyModel()
 
 class CodexModel:

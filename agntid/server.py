@@ -74,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/session':
                 model=self.app.squad.model
                 provider=getattr(model,'provider_label','ChatGPT plan / Codex app-server')
-                return self.reply(200,{'identity':role,'gateway':self.app.gateway.mode,'model_provider':provider,'usage_url':'https://gemini.google.com/usage'})
+                return self.reply(200,{'identity':role,'gateway':self.app.gateway.mode,'model_provider':provider,'usage_url':getattr(model,'usage_url','https://gemini.google.com/usage')})
             if path=='/api/scenarios': return self.reply(200,{'scenarios':list(SCENARIOS.values())})
             if path=='/api/snapshot':
                 snapshot=self.app.store.snapshot()
