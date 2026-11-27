@@ -1,6 +1,6 @@
-# UPI Dispute Squad · secured by AgntID
+# RupeeResolve · UPI Dispute Squad (secured by AgntID)
 
-A realistic bank-operations AI agent that resolves UPI payment complaints and can move (sandbox) money. **AgntID is the star of this project.** The agent exists to give AgntID something real to protect: every tool call passes through the AgntID runtime, and every allow, block, limit and approval the judges see comes from AgntID.
+**RupeeResolve** is a realistic bank-operations AI agent that resolves UPI payment complaints and can move (sandbox) money. **AgntID is the star of this project.** RupeeResolve exists to give AgntID something real to protect: every tool call passes through the AgntID runtime, and every allow, block, limit and approval the judges see comes from AgntID.
 
 > **Hackathon:** AgntID Agent Security Challenge · Sat 28 Nov 2026, 11:00–15:00 IST · online, individual
 > **Track:** 1 — *Best Real-World Agent Security Use Case*
@@ -89,7 +89,6 @@ The "bank / UPI switch" is a local SQLite ledger with 8 fictional transactions a
 - Run every demo with `AGNTID_GATEWAY=agntid` so all on-screen blocks are AgntID's.
 - Make the UI badge say **"AgntID: ALLOWED / BLOCKED / WAITING FOR REVIEW"** with the correlation ID; local-guard blocks are labelled "local backstop".
 - Each scenario run uses a **fresh ledger** (the dashboard tab currently shares one, so S3 after S1 closes Rahul as "already reversed").
-- Footer still says "Bengaluru / October 10"; update it.
 
 ---
 
@@ -135,7 +134,7 @@ Not used, and say why in the submission: **Simulator** (needs a paid OpenAI key)
 
 ## 8. Video plan (~4:30, about 70% AgntID portal / 30% our app)
 
-Claude produces it from Chrome captures, captions and narration. Study the launch videos on the Desktop first. Narration: Claude writes the script; the user reads the voiceover, or fall back to a free macOS Enhanced voice (never the default `say` voice).
+**Full plan: [VIDEO.md](VIDEO.md)** covers the references studied, the story formula, the build engine (Shorts v2: Kokoro voice, word timings, 4K render, −14 LUFS, safe encode) and the evidence to capture. Build only after AgntID is integrated and S1–S6 are tested; the script (`video/plan.md`) is approved by the user before rendering.
 
 | Time | Segment | Mostly on screen |
 |---|---|---|
@@ -205,6 +204,26 @@ Codex credits are exhausted. The Google AI Pro (student) plan has no Gemini API 
 
 ---
 
+## 11a. Two laptops
+
+Docker is needed **only** for the AgntID runtime. This laptop cannot run Docker, so the work is split:
+
+| | This laptop (old Mac) | New MacBook (friend's Claude account) |
+|---|---|---|
+| Has | `agy` (Gemini, signed in), video tools (`~/bin/ffmpeg`, whisper venv, Shorts engine) | Docker, Claude Code. **No `agy`** |
+| Does | All implementation and tests; **live Gemini agent runs** (local gateway); fake-runtime test of the AgntID path; video build | **Real AgntID runtime** + UPI tool server + app on the same machine; S1–S6 through AgntID; portal captures |
+| Proves | Live inference (the agents really reason and pick tools) | Live AgntID enforcement |
+
+**Rules for the new MacBook**
+- Run the app, the tool server and the runtime **on that one machine**. The runtime reaches the tool server at `http://host.docker.internal:8767/mcp`. Don't split the runtime and the app across laptops over Wi-Fi.
+- Agents run in **Offline replay** mode there: fixed agent decisions, but every tool call is real and goes through AgntID. Label it on screen and in the submission: "agent decisions replayed; live Gemini runs verified separately".
+- Optional: a Claude adapter (`AGNTID_PROVIDER=claude`, `claude -p` with JSON output) for live agents there. Only with the laptop owner's OK. Not built yet.
+- Bootstrap token and tool-server key are typed by the user there; never committed.
+- Captures go to `video/captures/<scenario>/` and evidence JSON to `video/evidence/`. Commit and push them so this laptop can build the video.
+- Context travels **only through this repo** (`README.md`, `AGENTS.md`, `VIDEO.md`). Read all three first.
+
+---
+
 ## 12. Run it
 
 Python 3.11+, no packages, no API key.
@@ -224,7 +243,8 @@ CLI scenario run: `python3 -m agntid.scenarios --data-dir /tmp/agntid-live --mod
 
 ## 13. Handoff: next session starts here
 
-1. Read this file and `AGENTS.md`; run the tests.
-2. Do §11 in order: **B0 → B → C → D**.
+1. Read this file, `AGENTS.md` and `VIDEO.md`; run the tests.
+2. Check which laptop you are on (§11a). Old Mac: implementation, live Gemini, video. New MacBook: Docker, AgntID runtime, S1–S6 captures.
+3. Do §11 in order: **B0 → B → C → D**.
 3. Remember the rule from §1: AgntID is the star; our app is the stage.
-4. Portal, email and token steps need the user's browser; secrets are entered by the user only.
+5. Portal, email and token steps need the user's browser; secrets are entered by the user only.
