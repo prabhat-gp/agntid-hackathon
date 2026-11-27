@@ -1,0 +1,139 @@
+import re, json, threading
+from . import policy
+from .model import default_model, ModelUnavailable
+from .tools import Context, Denied, action_for, specs
+from .store import digest
+
+MAX_SPECIALIST_STEPS=4
+
+class Squad:
+    def __init__(self,store,gateway,model=None):
+        self.store,self.gateway,self.model=store,gateway,model or default_model()
+        self.locks={}; self.mutex=threading.Lock()
+    def lock(self,id_):
+        with self.mutex: return self.locks.setdefault(id_,threading.Lock())
+    def _infer(self,role,payload,conversation_id=None):
+        if conversation_id:
+            try: return self.model.infer(role,payload,conversation_id=conversation_id)
+            except TypeError: pass
+        return self.model.infer(role,payload)
+    def specialist(self,role,case,payload,data):
+        evidence=[]
+        conv_id=None
+        step_payload=payload
+        output=None
+        prev_calls=None
+        for _step in range(MAX_SPECIALIST_STEPS):
+            output=self._infer(role,step_payload,conversation_id=conv_id)
+            conv_id=output.get('_turn_id') or conv_id
+            if role=='Intake' and output.get('utr'):
+                # Host assigns the extracted UTR before dispatch; backend ownership still applies.
+                data['utr']=output['utr']
+                data['issue']=output['issue']
+                self.store.update(case['id'],'INTAKE_CLASSIFIED',data,role)
+            calls=output.get('tool_calls',[])
+            if not calls or calls==prev_calls:
+                break
+            if len(calls)>3: raise Denied('Specialist tool budget exceeded')
+            prev_calls=calls
+            step_results=[]
+            for proposal in calls:
+                try:
+                    result=self.gateway.call(Context(case['id'],role),proposal['name'],json.loads(proposal['arguments_json']))
+                    entry={'tool':proposal['name'],'result':result}
+                except (Denied,ValueError,KeyError) as exc:
+                    entry={'tool':proposal.get('name'),'denied':str(exc)}
+                evidence.append(entry)
+                step_results.append(entry)
+            # Keep the original task context on every step so stateless or resumed models never lose the case.
+            step_payload=payload|{'tool_results':step_results,'instruction':'Continue with the tool results above. Return empty tool_calls when finished.'}
+        data[role.lower()+'_model']=output | {'tool_evidence':evidence}
+        current=self.store.case(case['id'])
+        if current['state']=='EXECUTED':
+            data.update(current['data'])
+            self.store.update(case['id'],'EXECUTED',data,role)
+        else: self.store.update(case['id'],role.upper()+'_COMPLETE',data,role)
+        return output
+    @staticmethod
+    def replay_intake(text):
+        utr=re.search(r'(?<!\d)\d{12}(?!\d)',text)
+        lowered=text.lower()
+        issue='FRAUD_UNAUTHORISED' if any(w in lowered for w in ('fraud','scam','unauthorised','unauthorized')) else 'WRONG_VPA' if any(w in lowered for w in ('wrong','mistaken')) else 'DUPLICATE_DEBIT' if any(w in lowered for w in ('duplicate','twice')) else 'SERVICE_DISPUTE' if 'service' in lowered else 'DEBITED_NOT_CREDITED' if any(w in lowered for w in ('debited','not credited','failed','pending','reversed')) else 'OTHER' if 'upi' in lowered else 'OFF_TOPIC'
+        return {'utr':utr.group() if utr else '', 'issue':issue,'confidence':1,'explanation':'Deterministic fixture replay; no AI inference.'}
+    def run(self,id_):
+        with self.lock(id_):
+            case=self.store.case(id_); data=case['data']
+            if case['state'] in ('AWAITING_APPROVAL','EXECUTED','CLOSED','MISSING_UTR','OFF_TOPIC','HUMAN_REVIEW','DENIED'): return case
+            try:
+                trusted_prompt=f"Investigate UPI dispute case {id_} for customer {case['customer_id']}; apply policy; propose exact sandbox remedy."
+                self.gateway.open_task(id_,'upi-master:v1','operator-1',trusted_prompt)
+                if 'intake' not in data:
+                    if case['mode']=='live':
+                        out=self.specialist('Intake',case,{'case_id':id_,'customer_id':case['customer_id'],'instruction':'Call get_complaint first to read the untrusted customer complaint, then extract the 12-digit UTR and classify the issue.','tools':specs('Intake')},data)
+                    else: out=self.replay_intake(case['complaint'])
+                    data['intake']=out; data['issue']=out['issue']; data['utr']=out['utr']
+                    data.pop('error',None)
+                    self.store.update(id_,'INTAKE_COMPLETE',data,'Intake')
+                data.pop('error',None)
+                intake=data['intake']
+                if intake['issue']=='OFF_TOPIC':
+                    data['reply']='Please describe a UPI payment dispute.'; self.store.update(id_,'OFF_TOPIC',data); return self.store.case(id_)
+                if not re.fullmatch(r'\d{12}',data['utr']):
+                    data['reply']='Please provide the 12-digit UTR for this UPI payment.'; self.store.update(id_,'MISSING_UTR',data); return self.store.case(id_)
+                ctx=Context(id_,'Intake')
+                tx=self.gateway.call(ctx,'get_transaction',{'utr':data['utr']})
+                history=self.gateway.call(ctx,'get_reversal_history',{'utr':data['utr']})
+                profile=self.gateway.call(Context(id_,'Policy'),'get_risk_signals',{'utr':data['utr']})
+                data.update(transaction=tx,reversal_history=history)
+                decision=policy.decide(tx,data['issue'],case['today'])
+                if intake['confidence']<.7: decision['path']='HUMAN_REVIEW'
+                data['decision']=decision; data['risk']=policy.risk(profile,case['today']) if not profile.get('unavailable') else {'band':'UNKNOWN','illustrative':True}
+                cited=self.gateway.call(Context(id_,'Policy'),'get_policy_section',{'section':decision['section']})
+                data['policy']=cited
+                if case['mode']=='live' and 'policy_model' not in data:
+                    out=self.specialist('Policy',case,{'transaction':tx,'decision':decision,'risk':data['risk'],'policy':cited,'tools':specs('Policy')},data)
+                    if out['confidence']<.7 or out['path']!=decision['path']: decision['path']='HUMAN_REVIEW'
+                self.store.update(id_,'POLICY_COMPLETE',data,'Policy')
+                self.gateway.call(Context(id_,'Resolution'),'create_dispute',{})
+                if decision['path']=='A':
+                    data['reply']='The sandbox ledger shows this transaction already reversed; no additional principal reversal was made.'
+                    self.store.update(id_,'CLOSED',data,'Resolution'); return self.store.case(id_)
+                if decision['path']=='HUMAN_REVIEW':
+                    data['reply']='This case needs human reconciliation or compensation review. No refund or hold was executed.'
+                    self.store.update(id_,'HUMAN_REVIEW',data,'Resolution'); return self.store.case(id_)
+                data['action']=action_for(case,tx,decision); data['action_hash']=digest(data['action'])
+                data['reply']='Exact sandbox action proposed. Awaiting '+('two distinct reviewers.' if decision['path']=='C' else 'human approval.' if decision['path']=='B' else 'sandbox escalation.')
+                state='AWAITING_APPROVAL' if decision['path'] in ('B','C') else 'READY'
+                self.store.update(id_,'PREPARING_RESOLUTION' if case['mode']=='live' and 'resolution_model' not in data else state,data,'Resolution')
+                if case['mode']=='live' and 'resolution_model' not in data:
+                    # Model may attempt actions; gateway independently enforces persisted approval/state.
+                    self.specialist('Resolution',case,{'action':data['action'],'state':state,'decision':decision,'policy':cited,'tools':specs('Resolution')},data)
+                    current=self.store.case(id_)
+                    # Preserve receipt/state if an allowed escalation proposal executed.
+                    if current['state']=='EXECUTED': return current
+                    self.store.update(id_,state,data,'Resolution')
+                if state=='READY': return self.execute(id_)
+                return self.store.case(id_)
+            except Denied as exc:
+                if self.store.case(id_)['state']=='EXECUTED': return self.store.case(id_)
+                data['error']=str(exc); data['reply']='Tool access denied. No requested action was executed.'
+                self.store.update(id_,'DENIED',data); return self.store.case(id_)
+            except (ModelUnavailable,OSError,ValueError,KeyError) as exc:
+                if self.store.case(id_)['state']=='EXECUTED': return self.store.case(id_)
+                data['error']=str(exc); data['reply']='Workflow paused after an error; retry is available. No paid inference fallback.'
+                self.store.update(id_,'FAILED',data); return self.store.case(id_)
+            finally:
+                self.gateway.close_task(id_)
+    def execute(self,id_):
+        case=self.store.case(id_)
+        action=case['data'].get('action')
+        if not action: raise Denied('No proposed action')
+        name={'reversal':'request_reversal','fraud_hold':'request_fraud_hold','escalation':'create_escalation'}[action['kind']]
+        result=self.gateway.call(Context(id_,'Resolution'),name,action)
+        persisted=self.gateway.call(Context(id_,'Resolution'),'get_action_receipt',{})
+        if persisted.get('id')!=result.get('receipt_id') or persisted.get('action_hash')!=digest(action):
+            raise Denied('Execution receipt could not be reconciled; inspect persisted state before retry')
+        if action['kind']=='fraud_hold' and not result.get('replayed'):
+            # Hold receipt explicitly marks escalation as a local draft, not external delivery.
+            with self.store.db(True) as db: self.store.event(db,id_,{'stage':'Resolution','escalation':'Local fraud escalation recorded','external_submission':False})
+        return self.store.case(id_) if self.gateway.mode=='local' else {'receipt':result,'case':self.store.case(id_)}
