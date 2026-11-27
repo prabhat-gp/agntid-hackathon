@@ -43,7 +43,7 @@
 | Standalone UPI MCP server (`agntid/mcp_server.py`, `:8767`, static key, `--drift-demo`) | ✅ Code done |
 | Scenario runner S1–S6 (CLI + dashboard tab), evidence JSON | ✅ Done (offline replay verified in browser) |
 | Rebuilt dashboard; optional no-login mode (`AGNTID_DEMO_NO_LOGIN=1`) | ✅ Done |
-| Tests | ✅ 53/53 passing |
+| Tests | ✅ 58/58 passing |
 | **Real AgntID runtime in the loop** | ❌ Not yet: event-day Phase B0/B |
 | **"AgntID is the star" changes (§5 list)** | ❌ Not yet |
 
