@@ -13,7 +13,7 @@ class Gateway:
     def _ensure_session(self,context):
         key=(context.case_id,context.agent)
         if key not in self.sessions:
-            initialized=self.rpc(context,'initialize',{'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'agntid-dispute-squad','version':'1.0'}})
+            initialized=self.rpc(context,'initialize',{'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'rupeeresolve-dispute-squad','version':'1.0'}})
             if initialized.get('protocolVersion')!='2025-06-18': raise Denied('Proxy negotiated unsupported MCP version')
             self.sessions.setdefault(key,'')
             self.notify(context,'notifications/initialized',{})

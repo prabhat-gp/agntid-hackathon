@@ -48,7 +48,7 @@ class MCPApp:
 
 
 class MCPHandler(BaseHTTPRequestHandler):
-    server_version = 'AgntID-UPI-MCP/1.0'
+    server_version = 'RupeeResolve-UPI-MCP/1.0'
 
     def log_message(self, *args):
         pass
@@ -139,7 +139,7 @@ class MCPHandler(BaseHTTPRequestHandler):
                 'result': {
                     'protocolVersion': '2025-06-18',
                     'capabilities': {'tools': {'listChanged': False}},
-                    'serverInfo': {'name': 'upi-dispute-tools', 'version': '1.0.0'},
+                    'serverInfo': {'name': 'rupeeresolve-upi-tools', 'version': '1.0.0'},
                 },
             })
 

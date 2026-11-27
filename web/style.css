@@ -49,6 +49,7 @@
     var(--bg);
 }
 :root[data-theme="light"] header { background: rgba(255, 255, 255, 0.9); }
+:root[data-theme="light"] .brand span { color: #059669; }
 :root[data-theme="light"] .brand,
 :root[data-theme="light"] h1,
 :root[data-theme="light"] h2,
@@ -125,15 +126,29 @@ header {
   z-index: 20;
 }
 .brand {
-  font-size: 23px;
+  font-size: 21px;
   font-weight: 800;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   color: #fff;
   text-decoration: none;
   display: flex;
   align-items: center;
+  gap: 1px;
 }
-.brand span { font-weight: 400; color: #94a3b8; }
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #10b981 0%, #38bdf8 100%);
+  color: #022c22;
+  font-size: 16px;
+  font-weight: 900;
+  margin-right: 8px;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
+}
+.brand span { font-weight: 500; color: #34d399; }
 .brand-dot {
   display: inline-block;
   width: 8px;

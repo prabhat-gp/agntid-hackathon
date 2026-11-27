@@ -246,5 +246,5 @@ CLI scenario run: `python3 -m agntid.scenarios --data-dir /tmp/agntid-live --mod
 1. Read this file, `AGENTS.md` and `VIDEO.md`; run the tests.
 2. Check which laptop you are on (§11a). Old Mac: implementation, live Gemini, video. New MacBook: Docker, AgntID runtime, S1–S6 captures.
 3. Do §11 in order: **B0 → B → C → D**.
-3. Remember the rule from §1: AgntID is the star; our app is the stage.
+4. Remember the rule from §1: AgntID is the star; our app is the stage.
 5. Portal, email and token steps need the user's browser; secrets are entered by the user only.

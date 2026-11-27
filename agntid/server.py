@@ -31,7 +31,7 @@ class App:
         threading.Thread(target=run,daemon=True).start()
 
 class Handler(BaseHTTPRequestHandler):
-    server_version='AgntID-Sandbox/1.0'
+    server_version='RupeeResolve-Sandbox/1.0'
     def log_message(self,*args): pass
     @property
     def app(self): return self.server.app
@@ -39,7 +39,7 @@ class Handler(BaseHTTPRequestHandler):
         body=json.dumps(value).encode() if content_type=='application/json' else value
         self.send_response(status); self.send_header('Content-Type',content_type); self.send_header('Content-Length',str(len(body)))
         self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff')
-        self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'")
+        self.send_header('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'")
         self.end_headers(); self.wfile.write(body)
     def check_host(self):
         host=self.headers.get('Host','')
@@ -163,7 +163,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument('--port',type=int,default=8765); parser.add_argument('--data-dir'); args=parser.parse_args()
     app=App(args.data_dir); server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler); server.app=app
-    print(f'AgntID sandbox: http://127.0.0.1:{server.server_port}',flush=True)
+    print(f'RupeeResolve sandbox: http://127.0.0.1:{server.server_port}',flush=True)
     print('Enforcement: '+('LOCAL DEVELOPMENT GUARD — real AgntID deferred' if app.gateway.mode=='local' else 'CONFIGURED PROXY — runtime enforcement must be verified'),flush=True)
     for role in ('operator','reviewer-one','reviewer-two'): print(role+' login token: '+app.auth.keys[role],flush=True)
     try: server.serve_forever()
