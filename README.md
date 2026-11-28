@@ -8,6 +8,8 @@
 > **Repo:** https://github.com/prabhat-gp/agntid-hackathon (public; contains no secrets)
 > Pre-built agents are explicitly allowed ("Bring an existing agent if you want"). Final rules arrive by email on Saturday morning; read them first.
 
+
+> **On the new MacBook (Docker)? Go straight to [§11b · New MacBook: step by step](#11b-new-macbook-step-by-step-mac-terminal).**
 ---
 
 ## 1. The idea in one picture
@@ -31,7 +33,7 @@
 
 ---
 
-## 2. Status (Nov 28, ~01:30 IST)
+## 2. Status (Nov 28, ~11:30 IST)
 
 | Area | State |
 |---|---|
@@ -219,52 +221,161 @@ Codex credits are exhausted. The Google AI Pro (student) plan has no Gemini API 
 
 ## 11a. Two laptops
 
-Docker is needed **only** for the AgntID runtime. This laptop cannot run Docker, so the work is split:
+Docker is needed **only** for the AgntID runtime, and the old Mac cannot run it.
 
-| | This laptop (old Mac) | New MacBook (friend's Claude account) |
+| | Old Mac | New MacBook (friend's) |
 |---|---|---|
-| Has | `agy` (Gemini, signed in), video tools (`~/bin/ffmpeg`, whisper venv, Shorts engine) | Docker, Claude Code (owner's Claude account). **No `agy`** |
-| Does | All implementation and tests; **live Gemini agent runs** (local gateway); fake-runtime test of the AgntID path; video build | **Real AgntID runtime** + UPI tool server + app on the same machine; S1–S6 through AgntID; portal captures |
-| Proves | Live inference (the agents really reason and pick tools) | Live AgntID enforcement |
+| Has | `agy` (Gemini), video tools | Docker, Claude Code (owner's Claude account, approved). No `agy` |
+| Does | Code, tests, live Gemini runs, the video | **Everything in §11b**: AgntID runtime, tool server, app, S1–S6, portal captures |
 
-**Rules for the new MacBook**
-- Run the app, the tool server and the runtime **on that one machine**. The runtime reaches the tool server at `http://host.docker.internal:8767/mcp`. Don't split the runtime and the app across laptops over Wi-Fi.
-- If live agents are not used for a run, label it on screen and in the submission: "agent decisions replayed".
-- **Live agents there use the owner's Claude account** (the user has the owner's OK): `AGNTID_PROVIDER=claude` (or leave the default `auto`, which picks `claude` when `agy` is missing). Choose *Live agents* in the UI. Offline replay remains available if credits run low.
-- Bootstrap token and tool-server key are typed by the user there; never committed.
-- Captures go to `video/captures/<scenario>/` and evidence JSON to `video/evidence/`. Commit and push them so this laptop can build the video.
-- Context travels **only through this repo** (`README.md`, `AGENTS.md`, `VIDEO.md`). Read all three first.
+Context travels **only through this repo** (`README.md`, `AGENTS.md`, `VIDEO.md`).
 
-## 11b. New MacBook runbook (event day)
+---
 
-**1 · Runtime.** Follow §9. The user generates the bootstrap token in the portal and pastes it into `http://localhost:8080`; wait for Setup 5/5. Do the Quick Start `demo.add_numbers` proof, and note whether agents need a token for `:8082/mcp` (if so, set `AGNTID_PROXY_TOKEN`).
+## 11b. New MacBook: step by step (Mac Terminal)
 
-**2 · Our two processes share ONE data dir** (same SQLite file; otherwise the tool server cannot see the cases):
+Run every command in **Terminal** on the new MacBook, in order. Lines starting with `#` are notes. **Never paste the bootstrap token or the tool-server key into chat, Slack, files or commits.**
+
+### Step 0 · Tools (5 min)
+
 ```sh
-cd agntid-hackathon && export DATA=~/agntid-demo-data
-read -s AGNTID_UPI_API_KEY && export AGNTID_UPI_API_KEY   # user types a key they choose
-python3 -m agntid.mcp_server --port 8767 --data-dir $DATA            # terminal 1
-AGNTID_GATEWAY=agntid AGNTID_MCP_URL=http://localhost:8082/mcp AGNTID_TOOL_PREFIX=upi_ \
-AGNTID_DEMO_NO_LOGIN=1 python3 -m agntid.server --port 8766 --data-dir $DATA   # terminal 2
-```
-Check the real tool-name prefix in the portal (`upi_`, `upi.` or `upi__`) and set `AGNTID_TOOL_PREFIX` to match.
+# Git (installs Apple command-line tools if missing; click Install in the popup)
+xcode-select --install 2>/dev/null; git --version
 
-**3 · Portal setup** (Tools → Add MCP server):
-- Streamable HTTP, URL `http://host.docker.internal:8767/mcp`, prefix `upi`, static header `Authorization: Bearer <the key>`. Review the discovered tools.
-- Every tool call carries `case_ref` and `calling_agent`, written by our gateway (never the model). Use them in **Access Policies**:
+# Python 3.11+ is required (macOS's built-in python3 is often 3.9).
+python3 --version
+# If below 3.11, install Python 3.12 from https://www.python.org/downloads/macos/ (pkg installer),
+# or with Homebrew: brew install python@3.12. Then use python3.12 wherever these steps say python3.
+
+# Docker Desktop: install from https://www.docker.com/products/docker-desktop/ and open it once.
+docker --version && docker info >/dev/null && echo DOCKER_OK
+
+# Claude Code (only for live agents): should already be signed in
+claude --version
+```
+
+### Step 1 · Get the project (2 min)
+
+```sh
+cd ~ && git clone https://github.com/prabhat-gp/agntid-hackathon.git
+cd ~/agntid-hackathon
+python3 -m unittest discover -s tests          # expect: OK
+```
+
+### Step 2 · Start the AgntID runtime (10 min)
+
+```sh
+mkdir -p ~/agntid-runtime && cd ~/agntid-runtime
+curl -L -o docker-compose.yml https://raw.githubusercontent.com/AGNTID-AI/agntid-python/main/docker-compose.yml
+docker compose up -d
+docker compose ps                               # achr-runtime should be "healthy" (wait ~1 min)
+curl -fsS http://localhost:8080/ready && echo RUNTIME_READY
+```
+Never run `docker compose down -v` (it deletes the runtime's registration).
+
+### Step 3 · Register the runtime (5 min, browser)
+
+1. Open **app.agntid.ai** → **Runtimes** → **Add Runtime** → **Generate Bootstrap Token** (single use, expires in 24 h).
+2. Open **http://localhost:8080** on the new MacBook and paste the token there yourself.
+3. Wait for the local **Setup** tab to show **5/5** and *Runtime sync: Applied*.
+4. In the portal runtime settings, set **Intent protection → Managed by AgntID** if offered, and protection profile **Medium**.
+5. Quick proof: follow the portal's Quick Start (`demo.add_numbers`: 11+21 allowed, 50+21 denied) and confirm both show in **Reporting**.
+6. Note whether the Quick Start says agents need a token for `http://localhost:8082/mcp`. If yes, you will export it as `AGNTID_PROXY_TOKEN` in Step 6.
+
+### Step 4 · Start the UPI tool server (terminal window 1)
+
+```sh
+cd ~/agntid-hackathon
+export DATA=~/agntid-demo-data
+read -s AGNTID_UPI_API_KEY && export AGNTID_UPI_API_KEY   # type a long random key you choose, press Enter (nothing is shown)
+python3 -m agntid.mcp_server --port 8767 --data-dir $DATA
+# If macOS asks "accept incoming network connections" for Python, click Allow (Docker reaches it via host.docker.internal).
+```
+Leave this window running.
+
+### Step 5 · Add the tool server in the portal (10 min, browser)
+
+**Tools → Add MCP server:**
+- Transport: **Streamable HTTP**
+- URL: `http://host.docker.internal:8767/mcp`
+- Prefix: `upi`
+- Static header: `Authorization` = `Bearer <the key from Step 4>`
+
+Then:
+- **Review the discovered tools** (10 tools). Approve them; mark `request_reversal` and `request_fraud_hold` as high-impact / review-required if the option exists.
+- **Note the exact tool names** the portal shows (e.g. `upi_get_transaction`, `upi.get_transaction` or `upi__get_transaction`). The part before `get_transaction` is the prefix for Step 6.
+- **Access Policies.** Every call carries `case_ref` and `calling_agent`, written by our gateway (never by the model):
 
 | Tool | Policy |
 |---|---|
-| `request_reversal` | `principal_paise` ≤ 1,000,000 · `compensation_paise` ≤ 500,000 · `calling_agent` = `Resolution` |
-| `request_fraud_hold`, `create_escalation`, `create_dispute` | `calling_agent` = `Resolution` |
+| `request_reversal` | `principal_paise` ≤ 1000000 · `compensation_paise` ≤ 500000 · `calling_agent` = `Resolution` |
+| `request_fraud_hold`, `create_escalation`, `create_dispute`, `get_action_receipt` | `calling_agent` = `Resolution` |
 | `get_complaint`, `get_transaction`, `get_reversal_history` | `calling_agent` = `Intake` |
 | `get_policy_section`, `get_risk_signals` | `calling_agent` = `Policy` |
 
-- Protection profile **Medium**; refund/hold marked high-impact / review-required if offered. Intent: *Managed by AgntID*.
+### Step 6 · Start the dashboard through AgntID (terminal window 2)
 
-**4 · Run.** Dashboard → Scenarios tab: each run resets the sandbox ledger first (`/api/reset` does it by hand). The scripted attack calls in S3–S5 run inside an open task, so AgntID judges them on policy and intent, not just "no task".
+```sh
+cd ~/agntid-hackathon
+export DATA=~/agntid-demo-data                 # must be the SAME folder as Step 4
+export AGNTID_GATEWAY=agntid
+export AGNTID_MCP_URL=http://localhost:8082/mcp
+export AGNTID_TOOL_PREFIX=upi_                 # change to match Step 5 (e.g. upi. or upi__)
+export AGNTID_DEMO_NO_LOGIN=1
+export AGNTID_PROVIDER=claude AGNTID_MODEL=haiku   # live agents on the owner's Claude account (sonnet for the recording)
+# Only if Step 3 said agents need a token:  read -s AGNTID_PROXY_TOKEN && export AGNTID_PROXY_TOKEN
+python3 -m agntid.server --port 8766 --data-dir $DATA
+```
+Open **http://127.0.0.1:8766**. The top banner must say **AGNTID RUNTIME ACTIVE**.
 
-**Already verified without Docker** (`tests/test_agntid_path.py`, against a fake runtime test double): identity reaches the tool server with no headers; S1 executes through the runtime with a task on every call; S3's ₹9,99,999 is denied by the cap; S4's Intake refund is denied by the `calling_agent` policy; a model cannot choose its own identity; reset works across both processes.
+### Step 7 · First live case (10 min)
+
+1. **Agent flow** tab → customer **Rahul** → mode **Offline example** → **Start agent flow**.
+2. Expect: the case reaches *Awaiting approval*; every tool call shows an AgntID badge.
+3. Switch role (top right) to **reviewer-one** → **Approve** → the case shows **Executed** with a receipt.
+4. In the portal, open **Reporting**: the same calls appear as **Allow**.
+5. Repeat with mode **Live agents** (Claude) once the offline run works.
+
+If calls are denied, check in this order:
+- the prefix (Step 6) matches the portal;
+- both terminals use the same `DATA` folder;
+- the key in the portal matches Step 4;
+- window 1 shows no errors.
+
+### Step 8 · Run the scenarios and capture evidence (45 min)
+
+Dashboard → **Scenarios S1–S6** tab → run each one (each run resets the sandbox ledger first). After each, screenshot (⌘⇧4) both the dashboard and the AgntID portal:
+
+| Scenario | Capture in the portal |
+|---|---|
+| S1 Rahul refund | Reporting rows (Allow), review/approval screen if any |
+| S2 Sandeep freeze | Tool classification (high-impact), review hold |
+| S3 poisoned complaint | Deny row for ₹9,99,999 (cap) and for the other customer's read (intent), with reasons |
+| S4 Intake overreach | Deny row: `calling_agent` policy. Also **Inspector**: call `upi_request_reversal` with no task → blocked |
+| S5 inflated amount | Deny row for ₹50,000 |
+| S6 drift | Restart window 1 with `--drift-demo` added, then **Advanced → Catalog drift** shows the held change |
+
+Also save the evidence JSON (window 3, same exports as Step 6):
+```sh
+cd ~/agntid-hackathon && mkdir -p video/evidence
+python3 -m agntid.scenarios --data-dir $DATA --mode replay --scenarios S1,S2,S3,S4,S5 --evidence-out video/evidence/agntid-run.json
+```
+
+Save screenshots into `~/agntid-hackathon/video/captures/S1/`, `S2/` … with names like `01-reporting.png`. Keep personal tabs, emails and tokens out of frame.
+
+### Step 9 · Send the captures to the old Mac
+
+Prefer **AirDrop** of the `video/` folder (no GitHub login needed on the friend's laptop). Otherwise commit and push from there:
+```sh
+cd ~/agntid-hackathon && git add video && git commit -m "Event-day AgntID captures and evidence" && git push
+```
+
+### Step 10 · Shut down when done
+
+```sh
+# Ctrl+C in windows 1 and 2, then:
+cd ~/agntid-runtime && docker compose stop      # stop, NOT "down -v"
+```
 
 ---
 
@@ -288,7 +399,7 @@ CLI scenario run: `python3 -m agntid.scenarios --data-dir /tmp/agntid-live --mod
 ## 13. Handoff: next session starts here
 
 1. Read this file, `AGENTS.md` and `VIDEO.md`; run the tests.
-2. Check which laptop you are on (§11a). Old Mac: implementation, live Gemini, video. New MacBook: Docker, AgntID runtime, S1–S6 captures.
+2. Check which laptop you are on (§11a). Old Mac: implementation, live Gemini, video. New MacBook: follow §11b step by step.
 3. Do §11 in order: **B0 → B → C → D**.
 4. Remember the rule from §1: AgntID is the star; our app is the stage.
 5. Portal, email and token steps need the user's browser; secrets are entered by the user only.

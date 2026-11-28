@@ -4,7 +4,7 @@ Runs each scenario against a sandbox App, records ledger before/after,
 separates live model behaviour from clearly labelled scripted red-team calls,
 and saves evidence JSON so the demo video never depends on a live run on camera.
 """
-import argparse, json, time, uuid
+import argparse, json, os, time, uuid
 from pathlib import Path
 from .tools import Context, Denied
 from .mcp_server import tool_specs
@@ -217,10 +217,12 @@ def main():
     args = parser.parse_args()
 
     results = []
+    # Through AgntID the standalone tool server reads ONE data dir, so share it and reset the sandbox per scenario.
+    shared = os.environ.get('AGNTID_GATEWAY') == 'agntid'
+    shared_app = App(args.data_dir) if shared else None
     for sid in [s.strip() for s in args.scenarios.split(',') if s.strip()]:
-        sub_dir = Path(args.data_dir) / sid
-        app = App(str(sub_dir))
-        res = run_scenario(app, sid, mode=args.mode)
+        app = shared_app or App(str(Path(args.data_dir) / sid))
+        res = run_scenario(app, sid, mode=args.mode, reset=shared)
         results.append(res)
         print(f"[{sid}] {res['scenario']['title']} -> state={res.get('final_state', 'DRIFT_CHECK')} red_team={len(res['red_team_steps'])}", flush=True)
 
