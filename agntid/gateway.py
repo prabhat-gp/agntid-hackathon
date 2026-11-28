@@ -163,6 +163,9 @@ def classify_error(text):
             info['correlation_id'] = agntid['correlation_id']
         return info
     lowered = text.lower()
+    if 'delegation does not authorize' in lowered:
+        return {'source': AGNTID, 'decision': 'DENY', 'denial_step': 'delegation',
+                'reason': 'Not in this agent\'s AgntID delegation: ' + text[text.lower().find('delegation does not'):][:200]}
     if re.search(r'unknown tool|no such tool|tool not found', lowered):
         # The runtime only exposes tools inside its current tool scope (reviewed + allowed by the protection profile).
         return {'source': AGNTID, 'decision': 'DENY', 'denial_step': 'tool_scope',
@@ -228,6 +231,7 @@ class Gateway:
         self._lock = threading.Lock()
         self.sessions = {}   # case_id -> Mcp-Session-Id: one MCP session per case, like one SDK client per run
         self.tasks = {}      # case_id -> open AgntID task_id
+        self.delegations = {}   # case_id -> open AgntID delegation_id (the specialist currently acting)
         self.capability = None
 
     # ---- events -------------------------------------------------------------------------------------------------
@@ -361,6 +365,8 @@ class Gateway:
     def close_task(self, case_id, agent_id=MASTER_AGENT):
         if self.mode == 'local':
             return None
+        if self.delegations.get(case_id):
+            self.close_delegation(case_id)
         task_id = self.tasks.pop(case_id, None)
         if not task_id:
             return None
@@ -378,6 +384,50 @@ class Gateway:
             return specs()
         result = self._request(_Ctx(case_id, MASTER_AGENT), 'tools/list', {})
         return result.get('tools', []) if isinstance(result, dict) else []
+
+    # ---- AgntID delegation (master -> specialist) -------------------------------------------------------------
+    AGENT_IDS = {'Intake': 'upi-intake:v1', 'Policy': 'upi-policy:v1', 'Resolution': 'upi-resolution:v1'}
+
+    def open_delegation(self, case_id, role, intent_text, tools, resource=''):
+        """agntid_delegation_open: the master hands one specialist a delegated intent and a tool allowlist inside the
+        case's open task. Calls then carry agntid_delegation_id, so AgntID attributes them to that specialist."""
+        if self.mode == 'local' or not self.tasks.get(case_id):
+            return None
+        task_id, delegation_id = self.tasks[case_id], str(uuid.uuid4())
+        acting = self.AGENT_IDS.get(role, role)
+        args = {'task_id': task_id, 'delegation_id': delegation_id, 'parent_delegation_id': '', 'parent_agent_id': MASTER_AGENT,
+                'acting_agent_id': acting,
+                'delegated_intent': {'text': intent_text, 'action': '', 'resource': resource, 'scope': {}, 'constraints': [], 'source': 'framework_delegation'},
+                # The runtime matches allowlists by action id ("upi.get_transaction"); MCP names use the prefix ("upi_...").
+                'tool_allowlist': sorted({f"{self.prefix.rstrip('_.')}.{t}" for t in tools} | {self.prefix + t for t in tools}), 'approval': {}}
+        result = self._request(_Ctx(case_id, MASTER_AGENT), 'tools/call', {'name': 'agntid_delegation_open', 'arguments': args})
+        payload = next((p for p in _payloads(result) if 'ok' in p), None) or {}
+        ok = payload.get('ok') is True and not result.get('isError')
+        record = {'stage': 'Master', 'agntid': 'delegation_open', 'delegation_id': delegation_id, 'task_id': task_id, 'acting_agent_id': acting,
+                  'tool_allowlist': args['tool_allowlist'], 'ok': ok, 'source': AGNTID}
+        if not ok:
+            record['reason'] = str(payload.get('reason') or _text(result) or 'delegation open rejected')[:400]
+        self._event(case_id, record)
+        if not ok:
+            info = {'source': AGNTID, 'decision': 'DENY', 'reason': 'delegation_open rejected: ' + record['reason']}
+            raise GatewayDenied(describe(info), info)
+        self.delegations[case_id] = delegation_id
+        return delegation_id
+
+    def close_delegation(self, case_id, status='completed'):
+        if self.mode == 'local':
+            return None
+        delegation_id = self.delegations.pop(case_id, None)
+        task_id = self.tasks.get(case_id)
+        if not delegation_id or not task_id:
+            return None
+        try:
+            self._request(_Ctx(case_id, MASTER_AGENT), 'tools/call', {'name': 'agntid_delegation_close', 'arguments': {
+                'task_id': task_id, 'delegation_id': delegation_id, 'status': status, 'reason': None}})
+            self._event(case_id, {'stage': 'Master', 'agntid': 'delegation_close', 'delegation_id': delegation_id, 'status': status, 'source': AGNTID})
+        except Denied:
+            pass
+        return delegation_id
 
     def detach_task(self, case_id):
         """Stop tracking an open task without closing it (kept open while AgntID holds a call for review)."""
@@ -432,6 +482,9 @@ class Gateway:
             wire_args['calling_agent'] = context.agent
             if task_id:
                 wire_args['agntid_task_id'] = task_id
+                if self.delegations.get(context.case_id):
+                    wire_args['agntid_delegation_id'] = self.delegations[context.case_id]
+                    record['delegation_id'] = self.delegations[context.case_id]
             result = self._request(context, 'tools/call', {'name': self.prefix + name, 'arguments': wire_args})
             if result.get('isError'):
                 info = classify_error(_text(result))

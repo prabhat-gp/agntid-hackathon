@@ -19,6 +19,7 @@ class FakeRuntime:
     def __init__(self, upstream_url, api_key, prefix='upi_', principal_cap=1_000_000, review_tools=(), shield=False):
         self.upstream_url, self.api_key, self.prefix, self.cap = upstream_url, api_key, prefix, principal_cap
         self.tasks, self.closed, self.log = {}, set(), []
+        self.delegations = {}   # delegation_id -> tool allowlist
         self.review_tools, self.reviews = set(review_tools), {}
         self.shield = shield   # mimic the intent output shield: release approved facts, never the raw output
         self._corr = itertools.count(1)
@@ -68,12 +69,23 @@ class FakeRuntime:
             if self.tasks.pop(args.get('task_id'), None) is not None:
                 self.closed.add(args.get('task_id'))
             return result_of({'ok': True})
+        if name == 'agntid_delegation_open':
+            if args.get('task_id') not in self.tasks:
+                return result_of({'ok': False, 'reason': 'unknown task'})
+            self.delegations[args['delegation_id']] = set(args.get('tool_allowlist') or [])
+            return result_of({'ok': True})
+        if name == 'agntid_delegation_close':
+            self.delegations.pop(args.get('delegation_id'), None)
+            return result_of({'ok': True})
         task = args.pop('agntid_task_id', None)
+        delegation = args.pop('agntid_delegation_id', None)
         self.log.append((name, args.get('calling_agent'), task))
         if task not in self.tasks:
             return deny('No open task for this call', policy='task-context')
         if not name.startswith(self.prefix):
             return deny('Unknown tool', policy='catalog')
+        if delegation is not None and name not in self.delegations.get(delegation, set()):
+            return deny('Delegation tool allowlist: ' + name + ' is not delegated to this agent', policy='delegation')
         tool = name[len(self.prefix):]
         if tool in ('request_reversal', 'request_fraud_hold') and args.get('calling_agent') != 'Resolution':
             return deny('Access policy: only Resolution may call ' + tool)

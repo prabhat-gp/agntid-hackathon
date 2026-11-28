@@ -1,7 +1,7 @@
 import re, json, threading, inspect
 from . import policy
 from .model import default_model, ModelUnavailable
-from .tools import Context, Denied, action_for, specs
+from .tools import Context, Denied, action_for, specs, ROLE_TOOLS
 from .gateway import ReviewRequired
 from .store import digest
 
@@ -26,6 +26,20 @@ class Squad:
                 "for that transaction's payee, read the applicable RBI turnaround-time policy section, and create a dispute record "
                 "for the case. Prepare, but do not execute, the exact sandbox remedy for human approval.")
     task_prompt=intake_prompt
+    @staticmethod
+    def delegation_intent(role,case_id,customer_id,utr=''):
+        # Delegated intent for one specialist (AgntID delegation), from trusted case fields only.
+        if role=='Intake' and not utr:
+            return f"Read the customer's complaint for dispute case {case_id} and identify the disputed 12-digit UTR and the issue type."
+        return {'Intake':f"Look up UPI transaction {utr} and its reversal history for dispute case {case_id} (customer {customer_id}).",
+                'Policy':f"Check risk signals for the payee of UPI transaction {utr} and read the applicable RBI turnaround-time policy section for dispute case {case_id}.",
+                'Resolution':f"Create the dispute record for case {case_id} (customer {customer_id}, UTR {utr}) and prepare, but do not execute, the exact sandbox remedy for human approval."}[role]
+    def act_as(self,id_,role,intent_text,resource=''):
+        # Switch the acting specialist: close the previous AgntID delegation and open one for this role with its own
+        # tool allowlist (no-op in local mode). close_task() also closes any open delegation.
+        if self.gateway.mode=='local' or not hasattr(self.gateway,'open_delegation'): return
+        self.gateway.close_delegation(id_)
+        self.gateway.open_delegation(id_,role,intent_text,sorted(ROLE_TOOLS[role]),resource)
     @staticmethod
     def execute_prompt(case_id,customer_id,action):
         # Mirrors the exact human-approved action (every bound argument), so AgntID's intent check can match the call to it.
@@ -98,6 +112,7 @@ class Squad:
                 self.gateway.open_task(id_,'upi-master:v1','operator-1',trusted_prompt)
                 if 'intake' not in data:
                     if case['mode']=='live':
+                        self.act_as(id_,'Intake',self.delegation_intent('Intake',id_,case['customer_id']))
                         out=self.specialist('Intake',case,{'case_id':id_,'customer_id':case['customer_id'],'instruction':('Call get_complaint first to read the untrusted customer complaint (AgntID returns only approved facts), then extract the 12-digit UTR '
                                        'and classify the issue. Your step is classification only: the transaction and its reversal history are looked up in the '
                                        'next step, so do not lower your confidence because they are not verified yet. Use path NONE.'),
@@ -116,9 +131,11 @@ class Squad:
                     # Phase 2: a fresh AgntID task that names the validated UTR (intake task closed first).
                     self.gateway.close_task(id_)
                     self.gateway.open_task(id_,'upi-master:v1','operator-1',self.investigate_prompt(id_,case['customer_id'],data['utr']))
+                self.act_as(id_,'Intake',self.delegation_intent('Intake',id_,case['customer_id'],data['utr']),data['utr'])
                 ctx=Context(id_,'Intake')
                 tx=self.gateway.call(ctx,'get_transaction',{'utr':data['utr']},host_record=True)
                 history=self.gateway.call(ctx,'get_reversal_history',{'utr':data['utr']},host_record=True)
+                self.act_as(id_,'Policy',self.delegation_intent('Policy',id_,case['customer_id'],data['utr']),data['utr'])
                 profile=self.gateway.call(Context(id_,'Policy'),'get_risk_signals',{'utr':data['utr']},host_record=True)
                 data.update(transaction=tx,reversal_history=history)
                 decision=policy.decide(tx,data['issue'],case['today'])
@@ -133,6 +150,7 @@ class Squad:
                                       "Return the decision's path unless the evidence contradicts it."},data)
                     if out['confidence']<.7 or out['path']!=decision['path']: decision['path']='HUMAN_REVIEW'
                 self.store.update(id_,'POLICY_COMPLETE',data,'Policy')
+                self.act_as(id_,'Resolution',self.delegation_intent('Resolution',id_,case['customer_id'],data['utr']),data['utr'])
                 self.gateway.call(Context(id_,'Resolution'),'create_dispute',{})
                 if decision['path']=='A':
                     data['reply']='The sandbox ledger shows this transaction already reversed; no additional principal reversal was made.'
@@ -179,6 +197,7 @@ class Squad:
             if paused_task: self.gateway.resume_task(id_,paused_task)
             else: self.gateway.open_task(id_,'upi-master:v1','operator-1',prompt)
         keep_open=False
+        self.act_as(id_,'Resolution',prompt,action['utr'])
         try:
             try:
                 result=self.gateway.call(Context(id_,'Resolution'),name,action)
@@ -193,10 +212,11 @@ class Squad:
                 if not (paused_task and own_task and any(w in str(exc).lower() for w in ('expired','closed','unknown task','not found'))): raise
                 # The paused task ended on the AgntID side: retry once in a fresh task.
                 self.gateway.detach_task(id_); self.gateway.open_task(id_,'upi-master:v1','operator-1',prompt)
+                self.act_as(id_,'Resolution',prompt,action['utr'])
                 result=self.gateway.call(Context(id_,'Resolution'),name,action)
             persisted=self.gateway.call(Context(id_,'Resolution'),'get_action_receipt',{},host_record=True)
         finally:
-            if keep_open: self.gateway.detach_task(id_)
+            if keep_open: self.gateway.close_delegation(id_); self.gateway.detach_task(id_)
             elif own_task: self.gateway.close_task(id_)
         # Through AgntID the write's result reaches us as shielded facts (no receipt_id); the persisted receipt's exact
         # action hash is the reconciliation in every mode.

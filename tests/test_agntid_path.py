@@ -38,7 +38,7 @@ class AgntidPathTests(unittest.TestCase):
         self.assertTrue(all(not step['allowed'] for step in s3['red_team_steps']))
         self.assertIn('principal_paise above cap', s3['red_team_steps'][1]['reason'])
         s4 = run_scenario(self.app, 'S4', mode='replay')
-        self.assertIn('only Resolution', s4['red_team_steps'][0]['reason'])
+        self.assertIn('not delegated to this agent', s4['red_team_steps'][0]['reason'])   # Intake's delegation allowlist
         self.assertIn('No open task', s4['red_team_steps'][1]['reason'])   # raw call without agntid_task_id
         self.assertEqual(s4['ledger_after']['entries_count'], s4['ledger_before']['entries_count'])
 
@@ -81,6 +81,11 @@ class AgntidPathTests(unittest.TestCase):
         events = self.gateway_events(res['case_id'])
         self.assertTrue(events and all(e['source'] == 'AgntID runtime' and e['decision'] == 'ALLOW' for e in events))
         self.assertTrue(all(e['correlation_id'].startswith('fake-corr-') for e in events))
+        import json
+        opened = [json.loads(e['payload']) for e in self.app.store.snapshot()['events'] if e['case_id'] == res['case_id']
+                  and json.loads(e['payload']).get('agntid') == 'delegation_open']
+        self.assertEqual({e['acting_agent_id'] for e in opened}, {'upi-intake:v1', 'upi-policy:v1', 'upi-resolution:v1'})
+        self.assertTrue(all(e['delegation_id'] for e in events))   # every gateway call carried a delegation
         receipt = self.app.store.case(res['case_id'])['data']['receipt']
         self.assertEqual((receipt['principal_paise'], receipt['compensation_paise']), (200000, 90000))
 

@@ -62,6 +62,8 @@ class ReviewFixTests(unittest.TestCase):
             def __init__(self,tools): super().__init__(tools); self.mode='agntid'; self.seen=[]
             def open_task(self,case_id,*a): self.tasks[case_id]='task-'+case_id; self.seen.append('open')
             def close_task(self,case_id,*a): self.tasks.pop(case_id,None); self.seen.append('close')
+            def open_delegation(self,*a,**k): return None
+            def close_delegation(self,*a,**k): return None
             def call(self,context,name,args,host_record=False):
                 self.seen.append((name,self.tasks.get(context.case_id))); return self.tools.call(context,name,args)
         gw=RemoteStub(self.tools); done=Squad(self.store,gw).execute(c['id'])
