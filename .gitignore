@@ -6,3 +6,8 @@ __pycache__/
 !.env.example
 *.sqlite3*
 .DS_Store
+video/frames/
+video/stills/
+video/vo/*.wav
+!video/vo/.keep
+*.mp4
