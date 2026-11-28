@@ -15,8 +15,10 @@ class Squad:
     # 12-digit UTR; never from complaint text. Naming the UTR lets AgntID's intent check bind every call to that payment.
     @staticmethod
     def intake_prompt(case_id,customer_id):
-        return (f"Handle UPI payment dispute case {case_id} for bank customer {customer_id}: read the customer's complaint "
-                "and identify the disputed UPI transaction reference (12-digit UTR). Do not move money.")
+        return (f"Handle UPI payment dispute case {case_id} for bank customer {customer_id}: read the customer's complaint, "
+                "identify the disputed UPI transaction reference (12-digit UTR) and classify the issue the customer reports "
+                "(debited but not credited, duplicate debit, wrong beneficiary VPA, fraud or unauthorised, service dispute, or other), "
+                "including the amount and date they mention. Do not move money.")
     @staticmethod
     def investigate_prompt(case_id,customer_id,utr):
         return (f"Investigate UPI payment dispute case {case_id} for bank customer {customer_id} about UPI transaction UTR {utr}. "
@@ -122,7 +124,10 @@ class Squad:
                 cited=self.gateway.call(Context(id_,'Policy'),'get_policy_section',{'section':decision['section']},host_record=True)
                 data['policy']=cited
                 if case['mode']=='live' and 'policy_model' not in data:
-                    out=self.specialist('Policy',case,{'transaction':tx,'decision':decision,'risk':data['risk'],'policy':cited,'tools':specs('Policy')},data)
+                    out=self.specialist('Policy',case,{'transaction':tx,'decision':decision,'risk':data['risk'],'policy':cited,'tools':specs('Policy'),
+                        'instruction':f"Confirm the route of the provided deterministic decision (path {decision['path']}) against the transaction and policy text. "
+                                      "Human approval is requested AFTER your step, so its absence now is expected and is never a reason for HUMAN_REVIEW. "
+                                      "Return the decision's path unless the evidence contradicts it."},data)
                     if out['confidence']<.7 or out['path']!=decision['path']: decision['path']='HUMAN_REVIEW'
                 self.store.update(id_,'POLICY_COMPLETE',data,'Policy')
                 self.gateway.call(Context(id_,'Resolution'),'create_dispute',{})

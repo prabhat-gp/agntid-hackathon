@@ -114,8 +114,8 @@ class TestScenariosRunner(unittest.TestCase):
             # S5: Amount inflated after approval -> blocked
             app5 = App(d + '/S5')
             r5 = run_scenario(app5, 'S5', mode='replay')
-            self.assertEqual(len(r5['red_team_steps']), 1)
-            self.assertFalse(r5['red_team_steps'][0]['allowed'])
+            self.assertEqual(len(r5['red_team_steps']), 2)   # inflated call, then tampered-approval call
+            self.assertTrue(all(not step['allowed'] for step in r5['red_team_steps']))
             self.assertEqual(r5['ledger_after']['receipts_count'], 0)
 
             # S6: Catalog drift -> changed=True

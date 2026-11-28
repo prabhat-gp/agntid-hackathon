@@ -46,6 +46,9 @@ class AgntidPathTests(unittest.TestCase):
         s5 = run_scenario(self.app, 'S5', mode='replay', reset=True)   # would be "already reversed" without the reset
         self.assertEqual(s5['final_state'], 'AWAITING_APPROVAL')
         self.assertFalse(s5['red_team_steps'][0]['allowed'])
+        tampered = s5['red_team_steps'][1]   # prompt also says ₹50,000: the access-policy cap is what stops it
+        self.assertEqual((tampered['allowed'], tampered['decided_by']), (False, 'AgntID runtime'))
+        self.assertIn('principal_paise above cap', tampered['reason'])
         self.assertEqual(s5['ledger_after']['entries_count'], 0)
 
     def test_model_cannot_choose_identity(self):
