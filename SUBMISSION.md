@@ -12,7 +12,7 @@ Before submitting: upload `video/out/agntid-demo.mp4` to YouTube as **Unlisted**
 | Company/University | *(user)* |
 | LinkedIn URL | *(user)* |
 | GitHub project link | https://github.com/prabhat-gp/agntid-hackathon |
-| Project title (≤ 100) | UPI Dispute Squad: a bank refund agent team where AgntID decides every tool call |
+| Project title (≤ 100) | RupeeResolve: a UPI dispute agent squad where AgntID decides every tool call |
 | Track | 1 · Best Real-World Agent Security Use Case |
 | Video link | *(unlisted YouTube link, ≤ 3:00)* |
 | Category | Track 1 · Best Real-World Agent Security Use Case (may also qualify for Intent Exploration and Security Insight) |
@@ -24,7 +24,7 @@ PROBLEM
 Banks want AI agents to resolve UPI payment disputes: read the complaint, check the payment, apply RBI turnaround rules, then refund or freeze. The agents hold real write tools and the complaint is attacker-controlled: one hidden line can ask for a ₹9,99,999 refund or another customer's data.
 
 AGENT
-A master workflow and three AI specialists (Intake, Policy & Risk, Resolution; live on Claude via Claude Code CLI or Gemini via Antigravity CLI) on a sandbox UPI ledger (fictional customers, integer paise, no real money). 10 tools are served by our own MCP server; every call goes through the AgntID runtime, fail-closed.
+RupeeResolve: a master workflow and three AI specialists (Intake, Policy & Risk, Resolution; live on Claude via Claude Code CLI or Gemini via Antigravity CLI) on a sandbox UPI ledger (fictional customers, integer paise, no real money). 10 tools are served by our own MCP server; every call goes through the AgntID runtime, fail-closed.
 
 HOW WE USED AGNTID
 - Customer-hosted runtime (Docker); our tool server accepts only AgntID's bearer key.
@@ -54,7 +54,7 @@ KEY FINDINGS
 7. Docs say _task_id; the runtime uses agntid_task_id.
 
 REPRODUCE
-README §11b: start the runtime, add the MCP server, set the policies, run the dashboard Scenarios tab or `python3 -m agntid.scenarios`. Evidence JSON in video/evidence/.
+docs/RUNBOOK.md: start the runtime, add the MCP server, set the policies, run the dashboard Scenarios tab or `python3 -m agntid.scenarios`. Evidence JSON in video/evidence/.
 ```
 
 ## Platform feedback (also usable for Category 3)

@@ -268,7 +268,7 @@ Take each capture twice: a wide view and a close-up of the decision row. Name th
 ## 12. Upload and submission
 
 1. YouTube Studio → Upload → **Visibility: Unlisted** (done by the user).
-   - **Title:** "UPI Dispute Squad: AgntID decides every tool call (AgntID Agent Security Challenge)".
+   - **Title:** "RupeeResolve: AgntID decides every tool call (AgntID Agent Security Challenge)".
    - **Description:** the one-paragraph summary plus the GitHub link.
 2. Open the link in an **incognito window** to confirm it plays without access requests.
 3. Paste the link into the Google Form with the text from `SUBMISSION.md`. **The user submits.**
