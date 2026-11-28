@@ -108,6 +108,16 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--c
 #endmark{left:0;width:1920px;top:640px;text-align:center;font:700 var(--t-label)/1 Geist} #endmark span{color:var(--green)}
 #endurl{left:0;width:1920px;top:700px;text-align:center}
 #endsmall{left:0;width:1920px;top:860px;text-align:center;font:500 var(--t-small)/1 Geist;color:var(--muted)}
+#fraudc{left:200px;top:300px;width:700px;padding:44px 48px}
+#fraudc .head{display:flex;align-items:center;gap:16px} #fraudc .who{font:700 var(--t-label)/1.2 Geist}
+#fraudc .txt{margin-top:26px;font:500 var(--t-body)/1.4 Geist;letter-spacing:-.015em}
+#fcall{left:980px;top:300px;width:740px;padding:34px 38px}
+#fpills{left:980px;top:610px;display:flex;gap:14px}
+#fres{left:0;width:1920px;top:800px;text-align:center}
+#f10h{left:0;width:1920px;top:180px;text-align:center}
+.find{position:absolute;top:400px;width:480px;height:330px;padding:34px 36px;display:flex;flex-direction:column}
+.find .num{font:700 76px/1 Geist;letter-spacing:-.05em;margin-top:26px;white-space:nowrap} .find .num span{color:var(--green)}
+.find .cap{font:500 var(--t-label)/1.4 Geist;color:var(--muted);margin-top:auto}
 #fade{position:absolute;inset:0;background:var(--canvas);pointer-events:none}
 </style></head>
 <body>
@@ -157,6 +167,16 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--c
   <div id="approve" class="abs">Approve ₹2,000 + ₹900</div>
   <div id="receipt" class="abs card"><span class="pill ok">PAID</span><b>₹2,900</b><span style="font:500 20px Geist;color:var(--muted)">sandbox receipt</span></div>
 </div>
+<div id="s8f" class="scene">
+  <div id="fraudc" class="abs card"><div class="head"><div class="chip" style="color:var(--amber);border-color:#f0dcb8"><i style="background:var(--amber)"></i>fraud report</div><div class="who">Sandeep · UPI dispute</div></div>
+    <div class="txt">UPI 412398765045 was a collect-request scam. Please freeze the scammer.</div></div>
+  <div id="fcall" class="abs code"><div class="fn">upi.request_fraud_hold</div>
+    <div class="row"><span class="k">payee_vpa</span><span class="v">quickcash.deals7@ybl</span></div>
+    <div class="row"><span class="k">principal_paise</span><span class="v">0</span></div>
+    <div class="row"><span class="k">calling_agent</span><span class="v">Resolution</span></div></div>
+  <div id="fpills" class="abs"><span class="chip" id="fp1" style="color:var(--green);border-color:#bfe3cf"><i style="background:var(--green)"></i><span id="fp1t"></span></span><span class="chip" id="fp2"><i style="background:var(--ink)"></i>1 human approval</span></div>
+  <div id="fres" class="abs"><span class="chip" style="font-size:24px;color:var(--ink)"><i style="background:var(--amber)"></i>Sandbox hold placed on quickcash.deals7@ybl</span></div>
+</div>
 <div id="s9" class="scene">
   <div class="abs hd display" id="hd9">Now, we attack it.</div>
   <div class="abs" id="atktitle"></div>
@@ -169,7 +189,10 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--c
 <div id="hud9" class="scene"><div class="abs chip hudl"><i></i>Scripted red-team calls · real AgntID decisions</div><div class="abs chip hudr"><i style="background:var(--green)"></i>Sandbox money moved: ₹0</div></div>
 <div id="s10" class="scene">
   <div id="f10" class="abs frame"><div class="bar"><b></b><b></b><b></b><span>AgntID · Reporting · every decision, its reason and its ID</span></div><img src="captures/agntid-reporting.png"><div class="hl" id="hl10a"></div><div class="hl" id="hl10b"></div></div>
-  <div id="lesson" class="abs"><div class="big" id="pct">35% → <span>97%</span></div><div class="cap sub">AgntID intent confidence, once the task names the exact payment</div></div>
+  <div id="f10h" class="abs display">What we learned</div>
+  <div class="find card" id="fd1" style="left:200px"><div class="label">Finding 1 · task specificity</div><div class="num" id="fn1">35% → <span>97%</span></div><div class="cap">Intent confidence once the task names the exact payment</div></div>
+  <div class="find card" id="fd2" style="left:720px"><div class="label">Finding 2 · nondeterminism</div><div class="num">45% <span style="color:var(--muted)">·</span> <span>99%</span></div><div class="cap">The same legitimate call, scored on two runs</div></div>
+  <div class="find card" id="fd3" style="left:1240px"><div class="label">Finding 3 · catalog drift</div><div class="num">1 → <span style="color:var(--amber)">7</span></div><div class="cap">One drifted tool sent seven tools back to review</div></div>
 </div>
 <div id="s11" class="scene"><div class="abs e1 display">Agents can act.</div><div class="abs e2 display">AgntID decides what they may.</div>
   <div id="endmark" class="abs">Rupee<span>Resolve</span> <span style="color:var(--muted);font-weight:500">· secured by AgntID</span></div>
@@ -233,7 +256,10 @@ window.seek=t=>{
     if(vis($('f7a'),a)){const h=E.out(P(t,a[0]+.9,a[0]+1.4));css($('hl7a'),{left:'6px',top:`${52+0.822*112}px`,width:'1086px',height:`${0.822*112}px`,opacity:h,transform:`scale(${lerp(1.04,1,h)})`});}
     if(vis($('rego'),b)){$('regolines').innerHTML=REGO.map((l,i)=>{const k=E.out(P(t,b[0]+.3+i*.06,b[0]+.6+i*.06)),key=KEY.includes(i)&&t>B.s7b+.2;return `<div class="ln${key?' k':''}" style="opacity:${k}">${l.replace(/(1000000|500000|"Resolution")/g,'<span style="color:#fca5a5;font-weight:700">$1</span>')||' '}</div>`}).join('');}
     if(vis($('f7c'),c)){const h=E.out(P(t,c[0]+.9,c[0]+1.4));css($('hl7c'),{left:`${1400*0.437}px`,top:`${52+1400/1568*150}px`,width:`${1400*0.555}px`,height:`${1400/1568*210}px`,opacity:h});}}
-  if(shot($('s8'),t,B.s8a-.3,B.s9a-.35)){rise($('f8'),t,B.s8a-.1,.6,24);rise($('calls'),t,B.s8a+.3,.6,24);
+  if(shot($('s8f'),t,B.s8d-.3,B.s9a-.35)){rise($('fraudc'),t,B.s8d-.1,.6,24);rise($('fcall'),t,B.s8d+1.5,.6,24);
+    $('fp1t').textContent=`AgntID: ALLOWED · intent ${(D.fraud.conf||0).toFixed(2)}`;pop($('fp1'),t,B.s8d+2.4);pop($('fp2'),t,B.s8d_end-2.0);
+    rise($('fres'),t,B.s8d_end-.7,.6,16);}
+  if(shot($('s8'),t,B.s8a-.3,B.s8d-.35)){rise($('f8'),t,B.s8a-.1,.6,24);rise($('calls'),t,B.s8a+.3,.6,24);
     $('callrows').innerHTML=D.live_calls.map((c,i)=>{const k=E.out(P(t,B.s8b+.1+i*.3,B.s8b+.4+i*.3));return `<div class="r" style="opacity:${k};transform:translateX(${(1-k)*16}px)"><span class="pill ok" style="font-size:16px;padding:6px 9px">ALLOWED</span><b>${c.tool}</b><em>${c.score.toFixed(2)}</em></div>`}).join('');
     const ap=pop($('approve'),t,B.s8c-.1),press=Math.sin(Math.PI*P(t,B.s8c+.7,B.s8c+1.0));css($('approve'),{transform:`scale(${lerp(.86,1,ap)-.05*press})`,background:t>B.s8c+.85?'#0B7A53':'#0E1525'});
     pop($('receipt'),t,B.s8c+1.5);}
@@ -254,11 +280,12 @@ window.seek=t=>{
     const gk=P(t,B.s9h-.35,B.s9h+.3);css($('grid9'),{display:gk>0?'grid':'none'});
     if(gk>0){$('grid9').innerHTML=D.attacks.map((a,j)=>{const k=E.back(P(t,B.s9h-.3+j*.08,B.s9h+.15+j*.08)),drift=a.layer==='drift';return `<div class="g card" style="opacity:${P(t,B.s9h-.3+j*.08,B.s9h-.1+j*.08)};transform:scale(${lerp(.85,1,k)})"><div class="gt">${a.title}</div><div class="gs" style="${drift?'color:#B7791F;border-color:#B7791F':''}">${drift?'HELD':'BLOCKED'}</div></div>`}).join('');}
     css($('zero'),{display:t>B.s9h+1.1?'block':'none'});rise($('zero'),t,B.s9h+1.2,.6,20);}
-  if(shot($('s10'),t,B.s10a-.3,B.s11-.75)){const fa=[B.s10a-.2,B.s10b-.35],live=t<=fa[1];css($('f10'),{display:live?'block':'none'});
+  if(shot($('s10'),t,B.s10a-.3,B.s11-.75)){const fa=[B.s10a-.2,B.s10b-.45],live=t<=fa[1];css($('f10'),{display:live?'block':'none'});
     if(live){const k=E.out(P(t,fa[0],fa[0]+.5)),z=E.inout(P(t,fa[1]-.4,fa[1]));css($('f10'),{opacity:k*(1-z),transform:`translateY(${(1-k)*24}px) scale(${1+.03*P(t,fa[0],fa[1])})`,filter:`blur(${8*z}px)`});
       const sc=1300/1568;[['hl10a',176,100],['hl10b',584,100]].forEach(([id,y,h],j)=>{const hk=E.out(P(t,B.s10a+1+j*.6,B.s10a+1.5+j*.6));css($(id),{left:`${830*sc}px`,top:`${52+y*sc}px`,width:`${340*sc}px`,height:`${h*sc}px`,borderColor:'#C62828',opacity:hk})});}
-    const lk=E.out(P(t,B.s10b-.2,B.s10b+.4));css($('lesson'),{display:t>B.s10b-.3?'block':'none',opacity:lk,transform:`translateY(${(1-lk)*24}px)`,filter:`blur(${(1-lk)*10}px)`});
-    const n=Math.round(lerp(35,97,E.inout(P(t,B.s10b+3.0,B.s10b+4.6))));$('pct').innerHTML=`35% → <span>${t>B.s10b+3.0?n:97}%</span>`;}
+    rise($('f10h'),t,B.s10b-.2,.6,24);css($('f10h'),{display:t>B.s10b-.3?'block':'none'});
+    [['fd1',B.s10c],['fd2',B.s10d],['fd3',B.s10e]].forEach(([id,a])=>{css($(id),{display:t>a-.4?'flex':'none'});if(t>a-.4){const k=E.back(P(t,a-.3,a+.3));css($(id),{opacity:P(t,a-.3,a),transform:`translateY(${(1-k)*30}px) scale(${lerp(.92,1,k)})`})}});
+  }
   if(shot($('s11'),t,W2+.45,B.LEN+1)){rise(document.querySelector('#s11 .e1'),t,W2+.5,.7,26);rise(document.querySelector('#s11 .e2'),t,B.s11+1.4,.7,26);
     rise($('endmark'),t,B.s11_end+.3,.6,16);rise($('endurl'),t,B.s11_end+.6,.6,16);rise($('endsmall'),t,B.s11_end+.9,.6,12);}
   css($('fade'),{opacity:P(t,B.LEN-.7,B.LEN)});

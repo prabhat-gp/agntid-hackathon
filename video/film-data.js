@@ -153,5 +153,11 @@ window.FDATA = {
    "tool": "get_action_receipt",
    "score": 0.97
   }
- ]
+ ],
+ "fraud": {
+  "conf": 0.83,
+  "corr": "corr-1795850692871800958",
+  "vpa": "quickcash.deals7@ybl",
+  "utr": "412398765045"
+ }
 };

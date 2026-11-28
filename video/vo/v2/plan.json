@@ -1,0 +1,371 @@
+{
+ "lead": 0.8,
+ "tail": 3.5,
+ "sections": [
+  {
+   "file": "open.wav",
+   "cuts": [
+    [
+     3.91,
+     1.0,
+     "dip"
+    ],
+    [
+     9.97,
+     1.1,
+     "dip"
+    ]
+   ],
+   "beats": {
+    "ai": 0.0,
+    "money": 1.62,
+    "who": 2.28,
+    "do": 3.44,
+    "s2": [
+     "after",
+     0
+    ],
+    "complaint": 4.44,
+    "hidden": 6.76,
+    "refund": 7.18,
+    "lakh": 7.92,
+    "rupees": 9.24,
+    "s3": [
+     "after",
+     1
+    ],
+    "call": 11.02,
+    "agntid": 11.5,
+    "first": 12.32,
+    "blocked": 13.32,
+    "open_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s4.wav",
+   "gap_before": 4.843,
+   "beats": {
+    "s4": [
+     "start"
+    ],
+    "s4_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s5a.wav",
+   "gap_before": 2.421,
+   "beats": {
+    "s5a": [
+     "start"
+    ],
+    "s5a_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s5b.wav",
+   "gap_before": 0.908,
+   "beats": {
+    "s5b": [
+     "start"
+    ],
+    "s5b_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s5c.wav",
+   "gap_before": 1.059,
+   "beats": {
+    "s5c": [
+     "start"
+    ],
+    "s5c_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s6a.wav",
+   "gap_before": 2.27,
+   "beats": {
+    "s6a": [
+     "start"
+    ],
+    "s6a_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s6b.wav",
+   "gap_before": 0.757,
+   "beats": {
+    "s6b": [
+     "start"
+    ],
+    "s6b_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s7a.wav",
+   "gap_before": 2.573,
+   "beats": {
+    "s7a": [
+     "start"
+    ],
+    "s7a_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s7b.wav",
+   "gap_before": 3.329,
+   "beats": {
+    "s7b": [
+     "start"
+    ],
+    "s7b_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s7c.wav",
+   "gap_before": 3.329,
+   "beats": {
+    "s7c": [
+     "start"
+    ],
+    "s7c_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s8a.wav",
+   "gap_before": 2.724,
+   "beats": {
+    "s8a": [
+     "start"
+    ],
+    "s8a_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s8b.wav",
+   "gap_before": 1.513,
+   "beats": {
+    "s8b": [
+     "start"
+    ],
+    "s8b_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s8c.wav",
+   "gap_before": 1.816,
+   "beats": {
+    "s8c": [
+     "start"
+    ],
+    "s8c_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s8d.wav",
+   "gap_before": 3.027,
+   "beats": {
+    "s8d": [
+     "start"
+    ],
+    "s8d_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9a.wav",
+   "gap_before": 3.027,
+   "beats": {
+    "s9a": [
+     "start"
+    ],
+    "s9a_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9b.wav",
+   "gap_before": 1.513,
+   "beats": {
+    "s9b": [
+     "start"
+    ],
+    "s9b_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9c.wav",
+   "gap_before": 2.573,
+   "beats": {
+    "s9c": [
+     "start"
+    ],
+    "s9c_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9d.wav",
+   "gap_before": 2.573,
+   "beats": {
+    "s9d": [
+     "start"
+    ],
+    "s9d_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9e.wav",
+   "gap_before": 2.573,
+   "beats": {
+    "s9e": [
+     "start"
+    ],
+    "s9e_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9f.wav",
+   "gap_before": 2.573,
+   "beats": {
+    "s9f": [
+     "start"
+    ],
+    "s9f_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9g.wav",
+   "gap_before": 2.875,
+   "beats": {
+    "s9g": [
+     "start"
+    ],
+    "s9g_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9h.wav",
+   "gap_before": 3.329,
+   "beats": {
+    "s9h": [
+     "start"
+    ],
+    "s9h_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s10a.wav",
+   "gap_before": 3.027,
+   "beats": {
+    "s10a": [
+     "start"
+    ],
+    "s10a_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s10b.wav",
+   "gap_before": 3.027,
+   "beats": {
+    "s10b": [
+     "start"
+    ],
+    "s10b_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s10c.wav",
+   "gap_before": 1.362,
+   "beats": {
+    "s10c": [
+     "start"
+    ],
+    "s10c_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s10d.wav",
+   "gap_before": 2.27,
+   "beats": {
+    "s10d": [
+     "start"
+    ],
+    "s10d_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s10e.wav",
+   "gap_before": 2.27,
+   "beats": {
+    "s10e": [
+     "start"
+    ],
+    "s10e_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s11.wav",
+   "gap_before": 3.632,
+   "beats": {
+    "s11": [
+     "start"
+    ],
+    "s11_end": [
+     "end"
+    ]
+   }
+  }
+ ]
+}
