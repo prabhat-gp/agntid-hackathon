@@ -36,7 +36,7 @@ function renderStats(){
  let cells;
  if(isAgntid()){
   const g=evs.filter(e=>e.layer==='gateway'&&e.tool),n=f=>g.filter(f).length,ag=e=>e.source==='AgntID runtime';
-  cells=[['Tool calls via AgntID',n(e=>ag(e)||e.source==='local backstop')],['AgntID allowed',n(e=>ag(e)&&e.decision==='ALLOW')],['AgntID blocked',n(e=>ag(e)&&e.decision==='DENY')],['Held for AgntID review',n(e=>ag(e)&&e.decision==='REVIEW')],['AgntID tasks opened',evs.filter(e=>e.agntid==='task_open'&&e.ok).length],['Local backstop blocks',n(e=>e.source==='local backstop')],['Sandbox money moved',moved]];
+  cells=[['Tool calls via AgntID',n(e=>ag(e)||e.source==='local backstop')],['AgntID allowed',n(e=>ag(e)&&e.decision==='ALLOW')],['AgntID blocked',n(e=>ag(e)&&e.decision==='DENY')],['Held for AgntID review',n(e=>ag(e)&&e.decision==='REVIEW')],['AgntID tasks opened',evs.filter(e=>e.agntid==='task_open'&&e.ok).length],['Outputs shielded',n(e=>e.output_shield&&e.output_shield.raw_output_released===false)],['Local backstop blocks',n(e=>e.source==='local backstop')],['Sandbox money moved',moved]];
  }else{
   const t=evs.filter(e=>e.tool&&e.source==='local development guard');
   cells=[['Enforcement','Local guard · not AgntID'],['Tool calls',t.length],['Allowed',t.filter(e=>e.allowed).length],['Blocked',t.filter(e=>!e.allowed).length],['Sandbox money moved',moved]];
@@ -119,7 +119,7 @@ function renderCase(){
   if(d.action)html+=detail('Exact action and approval hash',{action:d.action,action_hash:d.action_hash});
   if(d.receipt)html+=detail('Persisted sandbox receipt',d.receipt);
   html+='<div class="timeline">';
-  for(const event of snapshot.events.filter(e=>e.case_id===c.id)){const e=JSON.parse(event.payload);if(isAgntid()&&e.source==='local development guard')continue;const meta=[e.correlation_id&&'corr: '+e.correlation_id,e.policy_name&&'policy: '+e.policy_name,e.intent_status&&'intent: '+e.intent_status,e.task_id&&'task: '+String(e.task_id).slice(0,8)].filter(Boolean).map(x=>`<small>${escape(x)}</small>`).join(' ');html+=`<div class="event ${e.allowed===false||e.ok===false?'denied':''}"><strong>${escape(e.stage)}</strong> ${badge(e)} ${meta} <small>${escape(new Date(event.created*1000).toLocaleTimeString())}</small><p>${escape(eventLine(e))}</p>${detail('Event details',e)}</div>`}
+  for(const event of snapshot.events.filter(e=>e.case_id===c.id)){const e=JSON.parse(event.payload);if(isAgntid()&&e.source==='local development guard')continue;const meta=[e.correlation_id&&'corr: '+e.correlation_id,e.policy_name&&'policy: '+e.policy_name,e.intent_confidence!=null&&'intent confidence '+Math.round(e.intent_confidence*100)+'%',e.output_shield&&('output shield: raw '+(e.output_shield.raw_output_released?'released':'withheld')+' · '+(e.output_shield.approved_facts||[]).length+' approved facts'),e.denial_step&&'step: '+e.denial_step,e.intent_status&&'intent: '+e.intent_status,e.task_id&&'task: '+String(e.task_id).slice(0,8)].filter(Boolean).map(x=>`<small>${escape(x)}</small>`).join(' ');html+=`<div class="event ${e.allowed===false||e.ok===false?'denied':''}"><strong>${escape(e.stage)}</strong> ${badge(e)} ${meta} <small>${escape(new Date(event.created*1000).toLocaleTimeString())}</small><p>${escape(eventLine(e))}</p>${detail('Event details',e)}</div>`}
   html+='</div></details>';
  }
  $('#case-detail').innerHTML=html;

@@ -9,7 +9,7 @@ mcp_wrapper.py, task.py): `__agntid_result` wraps an allowed tool's output; `__a
 `__agntid_execution_flow` and `__agntid_error` carry the outcome, correlation ID, intent verdict and review state.
 """
 import itertools, json, os, re, threading, urllib.error, urllib.request, uuid
-from .tools import Denied
+from .tools import Denied, READS
 
 AGNTID = 'AgntID runtime'
 LOCAL = 'local backstop'
@@ -164,6 +164,9 @@ def classify_error(text):
         return info
     lowered = text.lower()
     info = _decision_from_text(text)
+    payload = _json_in(text)
+    if info and isinstance(payload, dict):
+        info.update({k: v for k, v in flow_summary(payload.get('__agntid_execution_flow')).items() if k not in info})
     if info:
         if info.get('decision') != 'REVIEW' and any(w in lowered for w in _REVIEW_WORDS):
             info['decision'] = 'REVIEW'
@@ -171,6 +174,25 @@ def classify_error(text):
     if any(w in lowered for w in _REVIEW_WORDS):
         return {'source': AGNTID, 'decision': 'REVIEW', 'reason': text[:400]}
     return {'source': AGNTID, 'decision': 'ERROR', 'reason': (text or 'Error result without AgntID decision metadata')[:400]}
+
+
+def flow_summary(flow):
+    """Intent confidence and output-shield evidence from __agntid_execution_flow (kept for the UI and the record)."""
+    out = {}
+    if not isinstance(flow, dict):
+        return out
+    if flow.get('correlation_id'):
+        out['correlation_id'] = str(flow['correlation_id'])
+    for step in flow.get('steps') or []:
+        details = step.get('details') if isinstance(step.get('details'), dict) else {}
+        if step.get('step') == 'intent_parsing' and 'confidence' in details:
+            out['intent_confidence'] = details.get('confidence')
+            out['intent_verdict'] = details.get('verdict_code') or details.get('verdict')
+        if step.get('step') == 'intent_output_shield':
+            out['output_shield'] = {k: details.get(k) for k in ('raw_output_released', 'breach_detected', 'approved_facts', 'directives', 'model')
+                                    if details.get(k) is not None}
+    out['steps'] = [f"{s.get('step')}:{s.get('status')}" for s in flow.get('steps') or [] if isinstance(s, dict)]
+    return out
 
 
 def describe(info):
@@ -375,9 +397,14 @@ class Gateway:
             info['correlation_id'] = str(meta_block['correlation_id'])
         info.update(source=AGNTID, decision='ALLOW')   # a returned result means the runtime let the call through
         info.pop('reason', None)
+        flow = (wrapped or meta or {}).get('__agntid_execution_flow') if isinstance(wrapped or meta, dict) else None
+        info.update(flow_summary(flow))
         return value, info
 
-    def call(self, context, name, args):
+    def call(self, context, name, args, host_record=False):
+        """Route one tool call through AgntID. With host_record=True (trusted host orchestration only, never model
+        proposals), a READ that AgntID allowed is followed by a local read of that same authorised record, because AgntID's
+        output shield releases only approved facts to agents while the deterministic money maths needs structured fields."""
         if self.mode == 'local':
             return self.tools.call(context, name, args)
         task_id = self.tasks.get(context.case_id)
@@ -398,7 +425,9 @@ class Gateway:
                 info = classify_error(_text(result))
                 raise (ReviewRequired if info.get('decision') == 'REVIEW' else GatewayDenied)(describe(info), info)
             value, info = self._unwrap(result)
-            self._event(context.case_id, record | info | {'allowed': True})
+            self._event(context.case_id, record | info | {'allowed': True, 'agent_view': value if isinstance(value, dict) and 'approved_facts' in value else None})
+            if host_record and name in READS and isinstance(value, dict) and 'approved_facts' in value:
+                return self.tools.call(context, name, args)   # record AgntID just authorised; agents still saw only the facts
             return value
         except GatewayDenied as exc:
             info = {'source': TRANSPORT, 'decision': 'ERROR'} | exc.info

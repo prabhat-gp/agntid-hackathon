@@ -108,7 +108,10 @@ class MCPHandler(BaseHTTPRequestHandler):
         if not self.app.api_key:
             return
         auth = self.headers.get('Authorization', '')
-        token = auth[7:].strip() if auth.startswith('Bearer ') else self.headers.get('X-Api-Key', '').strip()
+        token = auth.strip()
+        while token.lower().startswith('bearer '):   # tolerate a portal that stores "Bearer <key>" as the token value
+            token = token[7:].strip()
+        token = token or self.headers.get('X-Api-Key', '').strip()
         if not token or not hmac.compare_digest(token, self.app.api_key):
             raise Denied('Invalid or missing static API key')
 

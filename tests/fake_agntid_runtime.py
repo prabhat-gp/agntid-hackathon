@@ -16,10 +16,11 @@ SOURCE = 'fake AgntID runtime (test double)'
 
 
 class FakeRuntime:
-    def __init__(self, upstream_url, api_key, prefix='upi_', principal_cap=1_000_000, review_tools=()):
+    def __init__(self, upstream_url, api_key, prefix='upi_', principal_cap=1_000_000, review_tools=(), shield=False):
         self.upstream_url, self.api_key, self.prefix, self.cap = upstream_url, api_key, prefix, principal_cap
         self.tasks, self.closed, self.log = {}, set(), []
         self.review_tools, self.reviews = set(review_tools), {}
+        self.shield = shield   # mimic the intent output shield: release approved facts, never the raw output
         self._corr = itertools.count(1)
 
     def corr(self):
@@ -88,8 +89,15 @@ class FakeRuntime:
         result = upstream.get('result') or {}
         if result.get('isError'):
             return upstream   # upstream (local backstop) denial passes through unchanged
-        wrapped = {'__agntid_result': result.get('structuredContent'),
-                   '__agntid_policy_decision': {'allowed': True, 'correlation_id': self.corr()}}
+        corr = self.corr()
+        output = result.get('structuredContent')
+        flow = {'correlation_id': corr, 'steps': [{'step': 'intent_parsing', 'status': 'passed', 'details': {'confidence': 1, 'verdict_code': 'DECISION_CALL_allow'}}]}
+        if self.shield:
+            facts = [f'{k}: {v}' for k, v in sorted((output or {}).items())][:4]
+            flow['steps'].append({'step': 'intent_output_shield', 'status': 'passed', 'details': {'raw_output_released': False, 'breach_detected': False, 'approved_facts': facts}})
+            output = {'answer': 'Shielded summary (test double).', 'approved_facts': facts, 'completed_task_ids': ['t1'], 'pending_task_ids': []}
+        wrapped = {'__agntid_result': output, '__agntid_execution_flow': flow,
+                   '__agntid_policy_decision': {'allowed': True, 'correlation_id': corr}}
         return ok({'content': [{'type': 'text', 'text': json.dumps(wrapped)}], 'isError': False})
 
 

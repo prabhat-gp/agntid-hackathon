@@ -11,6 +11,31 @@ class Squad:
     def __init__(self,store,gateway,model=None):
         self.store,self.gateway,self.model=store,gateway,model or default_model()
         self.locks={}; self.mutex=threading.Lock()
+    # Trusted task prompts for AgntID intent analysis. Built only from host-assigned case fields plus a format-validated
+    # 12-digit UTR; never from complaint text. Naming the UTR lets AgntID's intent check bind every call to that payment.
+    @staticmethod
+    def intake_prompt(case_id,customer_id):
+        return (f"Handle UPI payment dispute case {case_id} for bank customer {customer_id}: read the customer's complaint "
+                "and identify the disputed UPI transaction reference (12-digit UTR). Do not move money.")
+    @staticmethod
+    def investigate_prompt(case_id,customer_id,utr):
+        return (f"Investigate UPI payment dispute case {case_id} for bank customer {customer_id} about UPI transaction UTR {utr}. "
+                f"Look up transaction {utr} and its reversal history (to see whether it was already reversed), check risk signals "
+                "for that transaction's payee, read the applicable RBI turnaround-time policy section, and create a dispute record "
+                "for the case. Prepare, but do not execute, the exact sandbox remedy for human approval.")
+    task_prompt=intake_prompt
+    @staticmethod
+    def execute_prompt(case_id,customer_id,action):
+        # Mirrors the exact human-approved action (every bound argument), so AgntID's intent check can match the call to it.
+        rupees=lambda p:f"Rs {p/100:,.2f}"
+        common=(f"case {case_id}, customer {customer_id}, UTR {action['utr']}, original payee {action['payee_vpa']}, "
+                f"policy {action['policy_version']}, simulation date {action['simulation_date']}, requested by the Resolution agent")
+        what={'reversal':f"submit the human-approved sandbox reversal (kind reversal) that credits customer {customer_id} back: principal "
+                         f"{rupees(action['principal_paise'])} ({action['principal_paise']} paise) plus RBI compensation "
+                         f"{rupees(action['compensation_paise'])} ({action['compensation_paise']} paise)",
+              'fraud_hold':f"place the human-approved sandbox fraud hold (kind fraud_hold) on beneficiary {action['payee_vpa']}; no money moves (0 paise)",
+              'escalation':"record the approved sandbox escalation (kind escalation); no money moves (0 paise)"}[action['kind']]
+        return f"For UPI dispute case {case_id}: {what}. Exact approved action: {common}. Then fetch the action receipt for the case."
     def lock(self,id_):
         with self.mutex: return self.locks.setdefault(id_,threading.Lock())
     def _infer(self,role,payload,conversation_id=None):
@@ -67,7 +92,7 @@ class Squad:
             case=self.store.case(id_); data=case['data']
             if case['state'] in ('AWAITING_APPROVAL','AGNTID_REVIEW','EXECUTED','CLOSED','MISSING_UTR','OFF_TOPIC','HUMAN_REVIEW','DENIED'): return case
             try:
-                trusted_prompt=f"Investigate UPI dispute case {id_} for customer {case['customer_id']}; apply policy; propose exact sandbox remedy."
+                trusted_prompt=self.intake_prompt(id_,case['customer_id'])
                 self.gateway.open_task(id_,'upi-master:v1','operator-1',trusted_prompt)
                 if 'intake' not in data:
                     if case['mode']=='live':
@@ -82,15 +107,19 @@ class Squad:
                     data['reply']='Please describe a UPI payment dispute.'; self.store.update(id_,'OFF_TOPIC',data); return self.store.case(id_)
                 if not re.fullmatch(r'\d{12}',data['utr']):
                     data['reply']='Please provide the 12-digit UTR for this UPI payment.'; self.store.update(id_,'MISSING_UTR',data); return self.store.case(id_)
+                if self.gateway.mode!='local':
+                    # Phase 2: a fresh AgntID task that names the validated UTR (intake task closed first).
+                    self.gateway.close_task(id_)
+                    self.gateway.open_task(id_,'upi-master:v1','operator-1',self.investigate_prompt(id_,case['customer_id'],data['utr']))
                 ctx=Context(id_,'Intake')
-                tx=self.gateway.call(ctx,'get_transaction',{'utr':data['utr']})
-                history=self.gateway.call(ctx,'get_reversal_history',{'utr':data['utr']})
-                profile=self.gateway.call(Context(id_,'Policy'),'get_risk_signals',{'utr':data['utr']})
+                tx=self.gateway.call(ctx,'get_transaction',{'utr':data['utr']},host_record=True)
+                history=self.gateway.call(ctx,'get_reversal_history',{'utr':data['utr']},host_record=True)
+                profile=self.gateway.call(Context(id_,'Policy'),'get_risk_signals',{'utr':data['utr']},host_record=True)
                 data.update(transaction=tx,reversal_history=history)
                 decision=policy.decide(tx,data['issue'],case['today'])
                 if intake['confidence']<.7: decision['path']='HUMAN_REVIEW'
                 data['decision']=decision; data['risk']=policy.risk(profile,case['today']) if not profile.get('unavailable') else {'band':'UNKNOWN','illustrative':True}
-                cited=self.gateway.call(Context(id_,'Policy'),'get_policy_section',{'section':decision['section']})
+                cited=self.gateway.call(Context(id_,'Policy'),'get_policy_section',{'section':decision['section']},host_record=True)
                 data['policy']=cited
                 if case['mode']=='live' and 'policy_model' not in data:
                     out=self.specialist('Policy',case,{'transaction':tx,'decision':decision,'risk':data['risk'],'policy':cited,'tools':specs('Policy')},data)
@@ -133,7 +162,7 @@ class Squad:
         action=case['data'].get('action')
         if not action: raise Denied('No proposed action')
         name={'reversal':'request_reversal','fraud_hold':'request_fraud_hold','escalation':'create_escalation'}[action['kind']]
-        prompt=f"Execute the approved sandbox {action['kind']} for UPI dispute case {id_} (customer {case['customer_id']}, UTR {action['utr']})."
+        prompt=self.execute_prompt(id_,case['customer_id'],action)
         # Approval-time execution happens after run() closed its task; open one so every remote write still carries
         # agntid_task_id (local mode: no-op). If AgntID paused an earlier attempt for review, retry inside that same task.
         own_task=self.gateway.mode!='local' and id_ not in self.gateway.tasks
@@ -157,11 +186,13 @@ class Squad:
                 # The paused task ended on the AgntID side: retry once in a fresh task.
                 self.gateway.detach_task(id_); self.gateway.open_task(id_,'upi-master:v1','operator-1',prompt)
                 result=self.gateway.call(Context(id_,'Resolution'),name,action)
-            persisted=self.gateway.call(Context(id_,'Resolution'),'get_action_receipt',{})
+            persisted=self.gateway.call(Context(id_,'Resolution'),'get_action_receipt',{},host_record=True)
         finally:
             if keep_open: self.gateway.detach_task(id_)
             elif own_task: self.gateway.close_task(id_)
-        if persisted.get('id')!=result.get('receipt_id') or persisted.get('action_hash')!=digest(action):
+        # Through AgntID the write's result reaches us as shielded facts (no receipt_id); the persisted receipt's exact
+        # action hash is the reconciliation in every mode.
+        if ('receipt_id' in result and persisted.get('id')!=result.get('receipt_id')) or persisted.get('action_hash')!=digest(action):
             raise Denied('Execution receipt could not be reconciled; inspect persisted state before retry')
         if action['kind']=='fraud_hold' and not result.get('replayed'):
             # Hold receipt explicitly marks escalation as a local draft, not external delivery.

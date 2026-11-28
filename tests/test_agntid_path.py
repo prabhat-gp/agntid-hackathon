@@ -105,6 +105,16 @@ class AgntidPathTests(unittest.TestCase):
         self.assertEqual({task for _, _, task in writes}, {held['task_id']})
         self.assertNotIn(held['task_id'], self.runtime.tasks)   # closed after the retry
 
+    def test_output_shield_agents_see_facts_host_uses_authorised_record(self):
+        self.runtime.shield = True
+        res = run_scenario(self.app, 'S1', mode='replay')
+        self.assertEqual(res['final_state'], 'EXECUTED')   # money maths ran on the record AgntID authorised
+        events = self.gateway_events(res['case_id'])
+        shielded = [e for e in events if e.get('output_shield')]
+        self.assertTrue(shielded and all(e['output_shield']['raw_output_released'] is False for e in shielded))
+        self.assertTrue(all(e['agent_view']['approved_facts'] for e in shielded))
+        self.assertTrue(all(e.get('intent_confidence') == 1 for e in events))
+
 
 class DecisionParsingTests(unittest.TestCase):
     def test_sdk_shapes(self):
