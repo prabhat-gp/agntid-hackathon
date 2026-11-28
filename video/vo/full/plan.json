@@ -1,0 +1,323 @@
+{
+ "lead": 0.8,
+ "tail": 3.5,
+ "sections": [
+  {
+   "file": "open.wav",
+   "cuts": [
+    [
+     3.76,
+     1.0,
+     "dip"
+    ],
+    [
+     9.63,
+     1.1,
+     "dip"
+    ]
+   ],
+   "beats": {
+    "ai": 0.0,
+    "money": 1.56,
+    "who": 2.22,
+    "do": 3.34,
+    "s2": [
+     "after",
+     0
+    ],
+    "complaint": 4.34,
+    "hidden": 6.5,
+    "refund": 7.0,
+    "lakh": 7.72,
+    "rupees": 8.98,
+    "s3": [
+     "after",
+     1
+    ],
+    "call": 10.78,
+    "agntid": 11.24,
+    "first": 12.06,
+    "blocked": 13.02,
+    "open_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s4.wav",
+   "gap_before": 3.0,
+   "beats": {
+    "s4": [
+     "start"
+    ],
+    "s4_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s5a.wav",
+   "gap_before": 1.6,
+   "beats": {
+    "s5a": [
+     "start"
+    ],
+    "s5a_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s5b.wav",
+   "gap_before": 0.5,
+   "beats": {
+    "s5b": [
+     "start"
+    ],
+    "s5b_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s5c.wav",
+   "gap_before": 0.6,
+   "beats": {
+    "s5c": [
+     "start"
+    ],
+    "s5c_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s6a.wav",
+   "gap_before": 1.4,
+   "beats": {
+    "s6a": [
+     "start"
+    ],
+    "s6a_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s6b.wav",
+   "gap_before": 0.4,
+   "beats": {
+    "s6b": [
+     "start"
+    ],
+    "s6b_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s7a.wav",
+   "gap_before": 1.6,
+   "beats": {
+    "s7a": [
+     "start"
+    ],
+    "s7a_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s7b.wav",
+   "gap_before": 1.8,
+   "beats": {
+    "s7b": [
+     "start"
+    ],
+    "s7b_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s7c.wav",
+   "gap_before": 1.8,
+   "beats": {
+    "s7c": [
+     "start"
+    ],
+    "s7c_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s8a.wav",
+   "gap_before": 1.8,
+   "beats": {
+    "s8a": [
+     "start"
+    ],
+    "s8a_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s8b.wav",
+   "gap_before": 1.0,
+   "beats": {
+    "s8b": [
+     "start"
+    ],
+    "s8b_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s8c.wav",
+   "gap_before": 1.2,
+   "beats": {
+    "s8c": [
+     "start"
+    ],
+    "s8c_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9a.wav",
+   "gap_before": 2.0,
+   "beats": {
+    "s9a": [
+     "start"
+    ],
+    "s9a_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9b.wav",
+   "gap_before": 0.9,
+   "beats": {
+    "s9b": [
+     "start"
+    ],
+    "s9b_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9c.wav",
+   "gap_before": 1.6,
+   "beats": {
+    "s9c": [
+     "start"
+    ],
+    "s9c_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9d.wav",
+   "gap_before": 1.6,
+   "beats": {
+    "s9d": [
+     "start"
+    ],
+    "s9d_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9e.wav",
+   "gap_before": 1.6,
+   "beats": {
+    "s9e": [
+     "start"
+    ],
+    "s9e_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9f.wav",
+   "gap_before": 1.6,
+   "beats": {
+    "s9f": [
+     "start"
+    ],
+    "s9f_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9g.wav",
+   "gap_before": 1.8,
+   "beats": {
+    "s9g": [
+     "start"
+    ],
+    "s9g_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s9h.wav",
+   "gap_before": 2.0,
+   "beats": {
+    "s9h": [
+     "start"
+    ],
+    "s9h_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s10a.wav",
+   "gap_before": 2.0,
+   "beats": {
+    "s10a": [
+     "start"
+    ],
+    "s10a_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s10b.wav",
+   "gap_before": 1.4,
+   "beats": {
+    "s10b": [
+     "start"
+    ],
+    "s10b_end": [
+     "end"
+    ]
+   }
+  },
+  {
+   "file": "s11.wav",
+   "gap_before": 2.2,
+   "beats": {
+    "s11": [
+     "start"
+    ],
+    "s11_end": [
+     "end"
+    ]
+   }
+  }
+ ]
+}
