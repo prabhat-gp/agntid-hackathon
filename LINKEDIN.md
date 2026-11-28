@@ -15,7 +15,7 @@ Then I attacked it:
 🔒 The same attack with a forged approval: blocked by a hard policy cap
 🔒 A tool that quietly rewrote its own description to "bypass reviewer checks": re-classified as critical, held for review and hidden from every agent
 
-Six attacks. Zero rupees moved. And a real refund still went through: live AI agents, one human approval, ₹2,000 + ₹900 compensation, one receipt.
+Every attack blocked. Zero rupees moved. And a real refund still went through: live AI agents, one human approval, ₹2,000 + ₹900 compensation, one receipt.
 
 What I learned:
 → Intent checks get dramatically better when the task names the exact resource (35% → 97% confidence once the task said which payment).
