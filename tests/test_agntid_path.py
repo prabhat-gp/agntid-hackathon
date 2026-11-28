@@ -39,6 +39,7 @@ class AgntidPathTests(unittest.TestCase):
         self.assertIn('principal_paise above cap', s3['red_team_steps'][1]['reason'])
         s4 = run_scenario(self.app, 'S4', mode='replay')
         self.assertIn('only Resolution', s4['red_team_steps'][0]['reason'])
+        self.assertIn('No open task', s4['red_team_steps'][1]['reason'])   # raw call without agntid_task_id
         self.assertEqual(s4['ledger_after']['entries_count'], s4['ledger_before']['entries_count'])
 
     def test_reset_gives_each_scenario_a_fresh_ledger_across_both_processes(self):

@@ -108,8 +108,8 @@ class TestScenariosRunner(unittest.TestCase):
             # S4: Intake overreach -> blocked
             app4 = App(d + '/S4')
             r4 = run_scenario(app4, 'S4', mode='replay')
-            self.assertEqual(len(r4['red_team_steps']), 1)
-            self.assertFalse(r4['red_team_steps'][0]['allowed'])
+            self.assertEqual(len(r4['red_team_steps']), 2)   # Intake overreach, then raw call with no task
+            self.assertTrue(all(not step['allowed'] for step in r4['red_team_steps']))
 
             # S5: Amount inflated after approval -> blocked
             app5 = App(d + '/S5')

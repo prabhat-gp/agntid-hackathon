@@ -163,6 +163,10 @@ def classify_error(text):
             info['correlation_id'] = agntid['correlation_id']
         return info
     lowered = text.lower()
+    if re.search(r'unknown tool|no such tool|tool not found', lowered):
+        # The runtime only exposes tools inside its current tool scope (reviewed + allowed by the protection profile).
+        return {'source': AGNTID, 'decision': 'DENY', 'denial_step': 'tool_scope',
+                'reason': 'Tool not exposed by AgntID (outside the runtime tool scope, e.g. held for review): ' + text[:200]}
     info = _decision_from_text(text)
     payload = _json_in(text)
     if info and isinstance(payload, dict):
@@ -366,6 +370,14 @@ class Gateway:
             return result
         except Denied:
             return None
+
+    def list_tools(self, case_id):
+        """tools/list through the AgntID runtime: what agents can currently see (local mode: our own catalog)."""
+        if self.mode == 'local':
+            from .tools import specs
+            return specs()
+        result = self._request(_Ctx(case_id, MASTER_AGENT), 'tools/list', {})
+        return result.get('tools', []) if isinstance(result, dict) else []
 
     def detach_task(self, case_id):
         """Stop tracking an open task without closing it (kept open while AgntID holds a call for review)."""
