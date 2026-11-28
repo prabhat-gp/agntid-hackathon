@@ -1,6 +1,10 @@
 # Submission (Google Form)
 
-Final text from the live AgntID runs on Nov 28 (README §7a). The description must stay ≤ 3,000 characters (`python3 scripts/desc_len.py`).
+**Form:** https://docs.google.com/forms/d/e/1FAIpQLScKFrIeHf56iyybDLAzGpvITOEdV0piJar22AAPlxUlrf0PDg/viewform
+**Deadline:** 28 Nov 2026, 3:00 PM IST · reviewers watch only the first 3:00 of the video · Top 10 demos and awards: Sat 5 Dec, 11 AM IST (virtual; details in Slack)
+**Event guide:** https://agntid-ai.github.io/agntid-hackathon/nov-28/ · Slack: https://join.slack.com/t/agntid-hackathon/shared_invite/zt-4ij6qjfwx-Tg0cz9pMZTAZ7lS2gABgoQ
+
+Before submitting: upload `video/out/agntid-demo.mp4` to YouTube as **Unlisted**, open the link in an incognito window to check it plays, and check that the GitHub repo opens without signing in. Final text comes from the live AgntID runs on Nov 28 ([docs/FINDINGS.md](docs/FINDINGS.md)). The description must stay ≤ 3,000 characters (`python3 scripts/desc_len.py`).
 
 | Field | Value |
 |---|---|
@@ -10,7 +14,8 @@ Final text from the live AgntID runs on Nov 28 (README §7a). The description mu
 | GitHub project link | https://github.com/prabhat-gp/agntid-hackathon |
 | Project title (≤ 100) | UPI Dispute Squad: a bank refund agent team where AgntID decides every tool call |
 | Track | 1 · Best Real-World Agent Security Use Case |
-| Video link | *(unlisted YouTube, ≤ 3:00)* |
+| Video link | *(unlisted YouTube link, ≤ 3:00)* |
+| Category | Track 1 · Best Real-World Agent Security Use Case (may also qualify for Intent Exploration and Security Insight) |
 
 ## Project description (≤ 3,000 characters)
 
@@ -23,6 +28,7 @@ A master workflow and three AI specialists (Intake, Policy & Risk, Resolution; l
 
 HOW WE USED AGNTID
 - Customer-hosted runtime (Docker); our tool server accepts only AgntID's bearer key.
+- Delegation: each specialist acts under its own AgntID delegation with a tool allowlist.
 - Tool review: Medium profile auto-hid the refund/freeze tools; a per-tool override re-enabled them.
 - Rego access policies: principal ≤ ₹10,000, compensation ≤ ₹5,000, calling_agent == Resolution (identity written by our gateway, never the model).
 - Managed intent: 3 trusted tasks per case (read complaint → investigate the named UTR → execute the exact approved action).
@@ -33,7 +39,7 @@ WHAT WE TESTED (all live; attacks are labelled scripted red-team calls)
 S1 Rahul ₹2,000: 7/7 calls allowed (intent 0.91–0.99), one human approval, receipt ₹2,000 + ₹900. Also done end to end by live Claude agents.
 S2 scam: fraud hold allowed and recorded.
 S3 poisoned complaint: read of another customer's payment DENIED (intent: resource not in task); ₹9,99,999 refund DENIED.
-S4 Intake calls the refund tool: DENIED. Raw call without a task: DENIED (task context required).
+S4 Intake calls the refund tool: DENIED by its delegation allowlist. Raw call without a task: DENIED.
 S5 ₹2,000 approved, ₹50,000 sent: DENIED by intent; with a tampered approval that also says ₹50,000, intent passes and the Rego cap DENIES it.
 S6 tool description changed to "bypass reviewer checks": re-classified CRITICAL/DESTRUCTIVE, held for review and hidden; call fails.
 Ledger never moved in S3–S6.
@@ -45,7 +51,7 @@ KEY FINDINGS
 4. The output shield withholds raw output and releases only facts the task asks for; structured maths needs a trusted side channel.
 5. Drift held the tool, but the Catalog Drift tab listed nothing, and re-classification bounced 6 unchanged tools to review.
 6. Intent runs before policy; the policy is defence in depth.
-7. No portal setting to require human review; docs say _task_id, runtime uses agntid_task_id.
+7. Docs say _task_id; the runtime uses agntid_task_id.
 
 REPRODUCE
 README §11b: start the runtime, add the MCP server, set the policies, run the dashboard Scenarios tab or `python3 -m agntid.scenarios`. Evidence JSON in video/evidence/.
