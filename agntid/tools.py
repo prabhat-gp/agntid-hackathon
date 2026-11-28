@@ -110,7 +110,7 @@ class Tools:
         if action['kind'] in ('reversal','fraud_hold'):
             approvals=db.execute('SELECT reviewer FROM approvals WHERE case_id=? AND action_hash=? AND expires>?',(case['id'],action_hash,time.time())).fetchall()
             reviewers={r[0] for r in approvals}
-            if len(reviewers)<(2 if action['kind']=='fraud_hold' else 1): raise Denied('Insufficient unexpired distinct human approvals')
+            if len(reviewers)<1: raise Denied('Unexpired human approval of this exact action required')  # one approver; AgntID review is the primary gate
         id_=str(uuid.uuid4())
         if action['kind']=='reversal':
             if tx['reversal_status']!='NONE': raise Denied('Principal already reversed')

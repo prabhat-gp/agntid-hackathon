@@ -10,7 +10,7 @@ from .gateway import Gateway
 from .workflow import Squad
 from .comparison import compare
 from .scenarios import SCENARIOS, run_scenario
-from .mcp_server import _strip_agntid_fields
+from .mcp_server import _strip_agntid_fields, split_identity
 
 ROOT=Path(__file__).resolve().parent.parent
 
@@ -123,6 +123,9 @@ class Handler(BaseHTTPRequestHandler):
                 if set(body)!= {'case_id'}: raise ValueError('Case ID required')
                 if path=='/api/retry': self.app.start(body['case_id']); return self.reply(202,{'status':'resuming'})
                 return self.reply(200,self.app.squad.execute(body['case_id']))
+            if path=='/api/reset':
+                if role!='operator': raise Denied('Operator required')
+                self.app.store.reset_sandbox(); return self.reply(200,{'status':'sandbox ledger reset'})
             if path=='/api/comparison':
                 if role!='operator': raise Denied('Operator required')
                 return self.reply(200,compare())
@@ -131,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
                 sid=body.get('scenario_id')
                 mode=body.get('mode','replay')
                 if mode not in ('live','replay'): raise ValueError('Mode must be live or replay')
-                return self.reply(200,run_scenario(self.app,sid,mode=mode))
+                return self.reply(200,run_scenario(self.app,sid,mode=mode,reset=True))
             self.reply(404,{'error':'Not found'})
         except Denied as exc: self.reply(403,{'error':str(exc)})
         except (ValueError,KeyError,TypeError) as exc: self.reply(400,{'error':str(exc)})
@@ -154,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
         elif method=='tools/list': result={'tools':specs()}
         elif method=='tools/call':
             try:
-                result_value=self.app.tools.call(context,params['name'],_strip_agntid_fields(params.get('arguments',{})))
+                result_value=self.app.tools.call(context,params['name'],split_identity(_strip_agntid_fields(params.get('arguments',{})))[1])  # capability header is authoritative here
                 result={'content':[{'type':'text','text':json.dumps(result_value)}],'structuredContent':result_value,'isError':False}
             except (Denied,ValueError,KeyError) as exc: result={'content':[{'type':'text','text':json.dumps({'denied':str(exc),'source':'local development guard'})}],'isError':True}
         else: return self.reply(200,{'jsonrpc':'2.0','id':id_,'error':{'code':-32601,'message':'Method not found'}})

@@ -43,7 +43,7 @@
 | Standalone UPI MCP server (`agntid/mcp_server.py`, `:8767`, static key, `--drift-demo`) | ✅ Code done |
 | Scenario runner S1–S6 (CLI + dashboard tab), evidence JSON | ✅ Done (offline replay verified in browser) |
 | Rebuilt dashboard; optional no-login mode (`AGNTID_DEMO_NO_LOGIN=1`) | ✅ Done |
-| Tests | ✅ 58/58 passing |
+| Tests | ✅ 62/62 passing (incl. AgntID path vs fake runtime) |
 | **Real AgntID runtime in the loop** | ❌ Not yet: event-day Phase B0/B |
 | **"AgntID is the star" changes (§5 list)** | ❌ Not yet |
 
@@ -84,11 +84,11 @@ The "bank / UPI switch" is a local SQLite ledger with 8 fictional transactions a
 | Evidence | **Reporting**, Call Flow, intent stages, Dashboard, Agents | Badge + correlation ID that links to it |
 
 **Changes still to make (code, Phase C):**
-- Remove the two-approver (four-eyes) rule from the demo: freeze = one human approval, ideally in AgntID.
+- ~~Remove the two-approver rule~~ ✅ done: one exact approval.
 - Hide the second reviewer / role switcher in the demo view.
 - Run every demo with `AGNTID_GATEWAY=agntid` so all on-screen blocks are AgntID's.
 - Make the UI badge say **"AgntID: ALLOWED / BLOCKED / WAITING FOR REVIEW"** with the correlation ID; local-guard blocks are labelled "local backstop".
-- Each scenario run uses a **fresh ledger** (the dashboard tab currently shares one, so S3 after S1 closes Rahul as "already reversed").
+- ~~Fresh ledger per scenario~~ ✅ done: sandbox reset before each dashboard run.
 
 ---
 
@@ -235,6 +235,37 @@ Docker is needed **only** for the AgntID runtime. This laptop cannot run Docker,
 - Captures go to `video/captures/<scenario>/` and evidence JSON to `video/evidence/`. Commit and push them so this laptop can build the video.
 - Context travels **only through this repo** (`README.md`, `AGENTS.md`, `VIDEO.md`). Read all three first.
 
+## 11b. New MacBook runbook (event day)
+
+**1 · Runtime.** Follow §9. The user generates the bootstrap token in the portal and pastes it into `http://localhost:8080`; wait for Setup 5/5. Do the Quick Start `demo.add_numbers` proof, and note whether agents need a token for `:8082/mcp` (if so, set `AGNTID_PROXY_TOKEN`).
+
+**2 · Our two processes share ONE data dir** (same SQLite file; otherwise the tool server cannot see the cases):
+```sh
+cd agntid-hackathon && export DATA=~/agntid-demo-data
+read -s AGNTID_UPI_API_KEY && export AGNTID_UPI_API_KEY   # user types a key they choose
+python3 -m agntid.mcp_server --port 8767 --data-dir $DATA            # terminal 1
+AGNTID_GATEWAY=agntid AGNTID_MCP_URL=http://localhost:8082/mcp AGNTID_TOOL_PREFIX=upi_ \
+AGNTID_DEMO_NO_LOGIN=1 python3 -m agntid.server --port 8766 --data-dir $DATA   # terminal 2
+```
+Check the real tool-name prefix in the portal (`upi_`, `upi.` or `upi__`) and set `AGNTID_TOOL_PREFIX` to match.
+
+**3 · Portal setup** (Tools → Add MCP server):
+- Streamable HTTP, URL `http://host.docker.internal:8767/mcp`, prefix `upi`, static header `Authorization: Bearer <the key>`. Review the discovered tools.
+- Every tool call carries `case_ref` and `calling_agent`, written by our gateway (never the model). Use them in **Access Policies**:
+
+| Tool | Policy |
+|---|---|
+| `request_reversal` | `principal_paise` ≤ 1,000,000 · `compensation_paise` ≤ 500,000 · `calling_agent` = `Resolution` |
+| `request_fraud_hold`, `create_escalation`, `create_dispute` | `calling_agent` = `Resolution` |
+| `get_complaint`, `get_transaction`, `get_reversal_history` | `calling_agent` = `Intake` |
+| `get_policy_section`, `get_risk_signals` | `calling_agent` = `Policy` |
+
+- Protection profile **Medium**; refund/hold marked high-impact / review-required if offered. Intent: *Managed by AgntID*.
+
+**4 · Run.** Dashboard → Scenarios tab: each run resets the sandbox ledger first (`/api/reset` does it by hand). The scripted attack calls in S3–S5 run inside an open task, so AgntID judges them on policy and intent, not just "no task".
+
+**Already verified without Docker** (`tests/test_agntid_path.py`, against a fake runtime test double): identity reaches the tool server with no headers; S1 executes through the runtime with a task on every call; S3's ₹9,99,999 is denied by the cap; S4's Intake refund is denied by the `calling_agent` policy; a model cannot choose its own identity; reset works across both processes.
+
 ---
 
 ## 12. Run it
@@ -243,7 +274,7 @@ Python 3.11+, no packages, no API key.
 
 ```sh
 cd agntid-hackathon
-python3 -m unittest discover -s tests            # 58 tests
+python3 -m unittest discover -s tests            # 62 tests
 AGNTID_DEMO_NO_LOGIN=1 python3 -m agntid.server --port 8766 --data-dir /tmp/agntid-fresh
 ```
 Open `http://127.0.0.1:8766`. With `AGNTID_DEMO_NO_LOGIN=1` there is no login and the role is chosen in the UI (self-asserted, so reviewer identity is not authenticated: say so if shown). Without the flag, paste the operator token printed in the terminal. Use *Offline example* for deterministic runs with no AI, *Live agents* for real model calls.

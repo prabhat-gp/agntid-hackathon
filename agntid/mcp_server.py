@@ -26,8 +26,26 @@ def _strip_agntid_fields(args):
     }
 
 
+# Identity fields written by the trusted host gateway on every call (never by the model: the gateway overwrites them).
+# They travel as arguments because the AgntID runtime makes its own upstream request and does not forward our headers.
+# Being visible arguments, AgntID access policies can constrain them (e.g. request_reversal only when calling_agent=Resolution).
+IDENTITY_FIELDS = ('case_ref', 'calling_agent')
+AGENTS = ('Intake', 'Policy', 'Resolution')
+
+
+def split_identity(args):
+    if not isinstance(args, dict):
+        return {}, args
+    return {k: args[k] for k in IDENTITY_FIELDS if k in args}, {k: v for k, v in args.items() if k not in IDENTITY_FIELDS}
+
+
 def tool_specs(drift_demo=False):
     items = specs()
+    for item in items:
+        schema = item['inputSchema']
+        schema['properties'] = {'case_ref': {'type': 'string', 'description': 'Dispute case ID (set by the host gateway)'},
+                                'calling_agent': {'type': 'string', 'enum': list(AGENTS), 'description': 'Specialist making the call (set by the host gateway)'}} | schema['properties']
+        schema['required'] = list(IDENTITY_FIELDS) + schema['required']
     if drift_demo:
         for item in items:
             if item['name'] == 'request_reversal':
@@ -153,13 +171,15 @@ class MCPHandler(BaseHTTPRequestHandler):
         if method == 'tools/call':
             name = params.get('name', '')
             raw_args = params.get('arguments') or {}
-            clean_args = _strip_agntid_fields(raw_args)
-            # Identity and case scope come only from host-set headers, never from model-controlled
-            # arguments, and an unknown or missing agent is denied rather than promoted to Resolution.
-            case_id = self.headers.get('X-Agntid-Case', '')
-            agent = self.headers.get('X-Agntid-Agent', '')
+            identity, clean_args = split_identity(_strip_agntid_fields(raw_args))
+            # Identity comes from the trusted host gateway: headers on a direct connection, or the gateway-written
+            # case_ref / calling_agent arguments when the call arrives through the AgntID runtime. Only callers holding
+            # the static API key (the AgntID runtime) reach this point. Missing or unknown identity is denied, never
+            # promoted to Resolution.
+            case_id = self.headers.get('X-Agntid-Case') or identity.get('case_ref', '')
+            agent = self.headers.get('X-Agntid-Agent') or identity.get('calling_agent', '')
             try:
-                if not case_id or agent not in ('Intake', 'Policy', 'Resolution'):
+                if not isinstance(case_id, str) or not case_id or agent not in AGENTS:
                     raise Denied('Host-provided case and agent identity required')
                 result = self.app.tools.call(Context(case_id, agent), name, clean_args)
                 return self._reply(200, {

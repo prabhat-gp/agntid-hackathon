@@ -65,6 +65,9 @@ class Gateway:
         try:
             self._ensure_session(context)
             wire_args=dict(args)
+            # Trusted identity travels as arguments (the AgntID runtime does not forward our headers upstream).
+            # Always overwritten here, so a model proposal can never choose its own case or agent.
+            wire_args['case_ref']=context.case_id; wire_args['calling_agent']=context.agent
             task_id=self.tasks.get(context.case_id)
             if task_id: wire_args['agntid_task_id']=task_id
             result=self.rpc(context,'tools/call',{'name':self.prefix+name,'arguments':wire_args})

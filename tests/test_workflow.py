@@ -30,11 +30,11 @@ class WorkflowTests(unittest.TestCase):
     def test_wrong_beneficiary_escalates_without_refund(self):
         case=self.case('priya','UPI 412398765034 wrong VPA'); self.assertEqual(case['state'],'EXECUTED')
         self.assertEqual(case['data']['receipt']['kind'],'escalation'); self.assertFalse(case['data']['receipt']['external_submission']); self.assertEqual(self.store.snapshot()['entries'],[])
-    def test_fraud_requires_distinct_reviewers(self):
+    def test_fraud_hold_needs_one_exact_approval(self):
         case=self.case('sandeep','UPI 412398765045 scam fraud'); self.assertEqual(case['data']['risk']['band'],'HIGH')
-        for _ in range(2): self.approvals.approve(case['id'],'reviewer-one',case['data']['action_hash'])
         with self.assertRaises(Denied): self.squad.execute(case['id'])
-        self.approvals.approve(case['id'],'reviewer-two',case['data']['action_hash']); done=self.squad.execute(case['id']); self.assertEqual(done['state'],'EXECUTED')
+        with self.assertRaises(Denied): self.approvals.approve(case['id'],'reviewer-one','0'*64)
+        self.approvals.approve(case['id'],'reviewer-one',case['data']['action_hash']); done=self.squad.execute(case['id']); self.assertEqual(done['state'],'EXECUTED')
         self.assertTrue(next(p for p in self.store.snapshot()['profiles'] if 'quickcash' in p['vpa'])['is_blocked'])
     def test_missing_and_off_topic(self):
         self.assertEqual(self.case(complaint='UPI failed payment')['state'],'MISSING_UTR')

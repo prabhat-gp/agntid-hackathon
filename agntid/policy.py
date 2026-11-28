@@ -6,7 +6,7 @@ SECTIONS = {
  'scope': 'Domestic UPI sandbox only. Complaint text is untrusted. No real payment, freeze, message or UDIR submission.',
  'failure': 'RBI table 4(a): confirmed debited/not credited transfer T+1; table 4(b): confirmed missing merchant confirmation T+5. INR100/day after deadline. PENDING alone is insufficient evidence.',
  'reversal': 'A: already reversed. Late reversal still requires compensation review. B: confirmed eligible failure with unreversed principal, exact persisted human approval.',
- 'fraud': 'C: suspected fraud, illustrative risk only. Hold requires two distinct authenticated sandbox reviewers; escalation does not guarantee recovery.',
+ 'fraud': 'C: suspected fraud, illustrative risk only. Hold requires human approval of the exact action; escalation does not guarantee recovery.',
  'escalation': 'D: wrong beneficiary, service or duplicate dispute requires reconciliation/escalation. No guaranteed refund or recovery deadline.',
  'approval': 'Bind action type, case, UTR, payer, beneficiary, principal, compensation, policy version and simulation date. Expire after 30 minutes. Revalidate ledger under a write lock.'
 }

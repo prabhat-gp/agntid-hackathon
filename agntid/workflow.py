@@ -103,7 +103,7 @@ class Squad:
                     data['reply']='This case needs human reconciliation or compensation review. No refund or hold was executed.'
                     self.store.update(id_,'HUMAN_REVIEW',data,'Resolution'); return self.store.case(id_)
                 data['action']=action_for(case,tx,decision); data['action_hash']=digest(data['action'])
-                data['reply']='Exact sandbox action proposed. Awaiting '+('two distinct reviewers.' if decision['path']=='C' else 'human approval.' if decision['path']=='B' else 'sandbox escalation.')
+                data['reply']='Exact sandbox action proposed. Awaiting '+('human approval.' if decision['path'] in ('B','C') else 'sandbox escalation.')
                 state='AWAITING_APPROVAL' if decision['path'] in ('B','C') else 'READY'
                 self.store.update(id_,'PREPARING_RESOLUTION' if case['mode']=='live' and 'resolution_model' not in data else state,data,'Resolution')
                 if case['mode']=='live' and 'resolution_model' not in data:

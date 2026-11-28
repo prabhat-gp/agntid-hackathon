@@ -52,6 +52,13 @@ class Store:
             vpa=r[2]; scam='quickcash' in vpa; merchant=r[4]=='P2M'
             db.execute('INSERT OR IGNORE INTO profiles VALUES (?,?,?,?,?,?,?,0)',
                 (vpa,'2026-09-30' if scam else '2021-04-12',46 if scam else 3,41 if scam else 2,6 if scam else 0,int(merchant),'2026-10-10T10:00:00+05:30'))
+    def reset_sandbox(self):
+        """Restore the fictional ledger (transactions, profiles) and clear money movements, so each demo scenario starts
+        clean. Shared SQLite file: the standalone tool server sees the same reset. Cases and the audit chain are kept."""
+        with self.db(True) as db:
+            for table in ('entries','receipts','escalations','approvals','profiles','transactions'): db.execute('DELETE FROM '+table)
+            self.seed(db)
+            self.event(db,'sandbox',{'stage':'Operator','sandbox_reset':True})
     def event(self, db, case_id, payload):
         prev=db.execute('SELECT hash FROM events ORDER BY seq DESC LIMIT 1').fetchone()
         prev=prev[0] if prev else '0'*64
