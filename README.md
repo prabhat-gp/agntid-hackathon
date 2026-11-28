@@ -33,7 +33,7 @@
 
 ---
 
-## 2. Status (Nov 28, ~11:30 IST)
+## 2. Status (Nov 28, ~11:25 IST)
 
 | Area | State |
 |---|---|
@@ -45,9 +45,9 @@
 | Standalone UPI MCP server (`agntid/mcp_server.py`, `:8767`, static key, `--drift-demo`) | ✅ Code done |
 | Scenario runner S1–S6 (CLI + dashboard tab), evidence JSON | ✅ Done (offline replay verified in browser) |
 | Rebuilt dashboard; optional no-login mode (`AGNTID_DEMO_NO_LOGIN=1`) | ✅ Done |
-| Tests | ✅ 62/62 passing (incl. AgntID path vs fake runtime) |
-| **Real AgntID runtime in the loop** | ❌ Not yet: event-day Phase B0/B |
-| **"AgntID is the star" changes (§5 list)** | ❌ Not yet |
+| Tests | ✅ 67/67 passing (incl. AgntID path vs an SDK-shaped fake runtime: duplicate task IDs, wrapped results, review pause) |
+| **Real AgntID runtime in the loop** | 🟡 Runtime up on the new MacBook (`:18080` UI, `:18082` MCP); gateway verified against it (task open `ok`, real denials + correlation IDs parsed). Registration, tool server add and policies pending |
+| **"AgntID is the star" changes (§5 list)** | ✅ AgntID badges + correlation IDs, single approver, no role switcher in demo, numbers strip, review-pause retry, local backstop labelled |
 
 Today every block comes from the app's **local development guard**. Never present that as AgntID enforcement.
 
@@ -87,9 +87,9 @@ The "bank / UPI switch" is a local SQLite ledger with 8 fictional transactions a
 
 **Changes still to make (code, Phase C):**
 - ~~Remove the two-approver rule~~ ✅ done: one exact approval.
-- Hide the second reviewer / role switcher in the demo view.
+- ~~Hide the second reviewer / role switcher in the demo view~~ ✅ done (`AGNTID_DEMO_NO_LOGIN=1`).
 - Run every demo with `AGNTID_GATEWAY=agntid` so all on-screen blocks are AgntID's.
-- Make the UI badge say **"AgntID: ALLOWED / BLOCKED / WAITING FOR REVIEW"** with the correlation ID; local-guard blocks are labelled "local backstop".
+- ~~Make the UI badge say **"AgntID: ALLOWED / BLOCKED / WAITING FOR REVIEW"** with the correlation ID; local-guard blocks are labelled "local backstop"~~ ✅ done, plus a numbers strip of AgntID decisions.
 - ~~Fresh ledger per scenario~~ ✅ done: sandbox reset before each dashboard run.
 
 ---
@@ -164,8 +164,9 @@ curl -fsS http://localhost:8080/ready
 - Portal → Runtimes → Add Runtime → Generate Bootstrap Token (single use, **expires in 24 h**) → the user pastes it into the local UI. Never put it in chat or files.
 - Setup tab must show 5/5 and *Runtime sync: Applied*. Never run `docker compose down -v`.
 - Inside the container `localhost` is the container: register the tool server as `http://host.docker.internal:8767/mcp`.
-- **Protocol:** `agntid_task_open {task_id, agent_id, user_id, prompt}` → every call adds **`agntid_task_id`** (docs' `_task_id` is legacy: report as platform feedback) → `agntid_task_close {task_id}`. Also `agntid_delegation_open/close`, `agntid_action_update`. Runtime strips `__agntid_*` from results; denials carry a correlation ID.
+- **Protocol:** `agntid_task_open {task_id, agent_id, user_id, prompt}` → `{ok, intent}` (a reused `task_id` returns `ok:false, reason:duplicate`, so task IDs are fresh UUIDs) → every call adds **`agntid_task_id`** (docs' `_task_id` is legacy: report as platform feedback) → `agntid_task_close {task_id}`. Also `agntid_delegation_open/close`, `agntid_action_update`. Runtime strips `__agntid_*` from results; denials carry a correlation ID.
 - **Profiles:** Low = all reviewed · **Medium** = reviewed read + normal write (high-impact hidden) · High = read/list only.
+- **Results/denials (SDK contract, verified live):** allowed output is wrapped in `__agntid_result`; decisions carry `__agntid_policy_decision {allowed, reason, policy_name, correlation_id, intent_validation{verdict, review}}`, `__agntid_execution_flow {denial_step}`, `__agntid_error`. Review pause = verdict `hitl`/`review_required` with a `review_id`; the gateway keeps the task open and the UI offers *Retry through AgntID* after approval in the portal.
 - **Intent:** "Managed by AgntID" needs no personal key. Shortlist cutoff 0.80; call allowed at allow-probability ≥ 0.65. No trusted prompt → intent *skipped*. Provider failure blocks.
 
 ---
@@ -233,6 +234,12 @@ Context travels **only through this repo** (`README.md`, `AGENTS.md`, `VIDEO.md`
 ---
 
 ## 11b. New MacBook: step by step (Mac Terminal)
+
+> **Actual setup on the new MacBook (Nov 28):** repo at `~/Desktop/agntid-hack/agntid-hackathon`; port 8080 is taken by another
+> local app, so the runtime runs with `RUNTIME_PORT=18080 MCP_PORT=18082` (`~/agntid-runtime/.env`): local UI
+> **http://localhost:18080**, MCP **http://localhost:18082/mcp** (open, no client token). The tool-server key lives only in
+> `~/agntid-demo-data/upi-api-key` (mode 600, generated locally, never printed; copy it with `pbcopy < ~/agntid-demo-data/upi-api-key`).
+> The dashboard starts with `~/agntid-demo-data/start-dashboard.sh`. Tool names are `<prefix>_<tool>` (e.g. `demo_add_numbers`), so `AGNTID_TOOL_PREFIX=upi_`.
 
 Run every command in **Terminal** on the new MacBook, in order. Lines starting with `#` are notes. **Never paste the bootstrap token or the tool-server key into chat, Slack, files or commits.**
 

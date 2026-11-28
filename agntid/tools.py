@@ -103,7 +103,7 @@ class Tools:
         if old:
             if old['action_hash']!=action_hash: raise Denied('Receipt action mismatch')
             return json.loads(old['result']) | {'replayed':True}
-        if case['state'] not in ('AWAITING_APPROVAL','READY'): raise Denied('Workflow is not ready for execution')
+        if case['state'] not in ('AWAITING_APPROVAL','READY','AGNTID_REVIEW'): raise Denied('Workflow is not ready for execution')
         decision=policy.decide(tx,case['data']['issue'],case['today'])
         if action!=action_for(case,tx,decision): raise Denied('Ledger/policy changed; requires fresh review')
         if decision!=case['data']['decision']: raise Denied('Policy decision changed')

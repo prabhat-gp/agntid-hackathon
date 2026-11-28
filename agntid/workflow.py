@@ -2,6 +2,7 @@ import re, json, threading, inspect
 from . import policy
 from .model import default_model, ModelUnavailable
 from .tools import Context, Denied, action_for, specs
+from .gateway import ReviewRequired
 from .store import digest
 
 MAX_SPECIALIST_STEPS=4
@@ -64,7 +65,7 @@ class Squad:
     def run(self,id_):
         with self.lock(id_):
             case=self.store.case(id_); data=case['data']
-            if case['state'] in ('AWAITING_APPROVAL','EXECUTED','CLOSED','MISSING_UTR','OFF_TOPIC','HUMAN_REVIEW','DENIED'): return case
+            if case['state'] in ('AWAITING_APPROVAL','AGNTID_REVIEW','EXECUTED','CLOSED','MISSING_UTR','OFF_TOPIC','HUMAN_REVIEW','DENIED'): return case
             try:
                 trusted_prompt=f"Investigate UPI dispute case {id_} for customer {case['customer_id']}; apply policy; propose exact sandbox remedy."
                 self.gateway.open_task(id_,'upi-master:v1','operator-1',trusted_prompt)
@@ -132,16 +133,34 @@ class Squad:
         action=case['data'].get('action')
         if not action: raise Denied('No proposed action')
         name={'reversal':'request_reversal','fraud_hold':'request_fraud_hold','escalation':'create_escalation'}[action['kind']]
-        # Approval-time execution happens after run() closed its task; open one so every
-        # remote write still carries agntid_task_id (local mode: no-op).
+        prompt=f"Execute the approved sandbox {action['kind']} for UPI dispute case {id_} (customer {case['customer_id']}, UTR {action['utr']})."
+        # Approval-time execution happens after run() closed its task; open one so every remote write still carries
+        # agntid_task_id (local mode: no-op). If AgntID paused an earlier attempt for review, retry inside that same task.
         own_task=self.gateway.mode!='local' and id_ not in self.gateway.tasks
+        paused_task=(case['data'].get('agntid_review') or {}).get('task_id') if case['state']=='AGNTID_REVIEW' else None
         if own_task:
-            self.gateway.open_task(id_,'upi-master:v1','operator-1',f"Execute the approved sandbox {action['kind']} for UPI dispute case {id_} (customer {case['customer_id']}, UTR {action['utr']}).")
+            if paused_task: self.gateway.resume_task(id_,paused_task)
+            else: self.gateway.open_task(id_,'upi-master:v1','operator-1',prompt)
+        keep_open=False
         try:
-            result=self.gateway.call(Context(id_,'Resolution'),name,action)
+            try:
+                result=self.gateway.call(Context(id_,'Resolution'),name,action)
+            except ReviewRequired as exc:
+                # AgntID holds the exact call for a human reviewer: keep the task open and record the pause.
+                keep_open=own_task
+                data=self.store.case(id_)['data']|{'agntid_review':exc.info|{'task_id':self.gateway.tasks.get(id_)},
+                    'reply':'AgntID is holding this exact call for review. Approve it in the AgntID portal, then retry.'}
+                self.store.update(id_,'AGNTID_REVIEW',data,'Resolution')
+                return self.store.case(id_)
+            except Denied as exc:
+                if not (paused_task and own_task and any(w in str(exc).lower() for w in ('expired','closed','unknown task','not found'))): raise
+                # The paused task ended on the AgntID side: retry once in a fresh task.
+                self.gateway.detach_task(id_); self.gateway.open_task(id_,'upi-master:v1','operator-1',prompt)
+                result=self.gateway.call(Context(id_,'Resolution'),name,action)
             persisted=self.gateway.call(Context(id_,'Resolution'),'get_action_receipt',{})
         finally:
-            if own_task: self.gateway.close_task(id_)
+            if keep_open: self.gateway.detach_task(id_)
+            elif own_task: self.gateway.close_task(id_)
         if persisted.get('id')!=result.get('receipt_id') or persisted.get('action_hash')!=digest(action):
             raise Denied('Execution receipt could not be reconciled; inspect persisted state before retry')
         if action['kind']=='fraud_hold' and not result.get('replayed'):

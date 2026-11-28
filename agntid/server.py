@@ -74,7 +74,9 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/session':
                 model=self.app.squad.model
                 provider=getattr(model,'provider_label','ChatGPT plan / Codex app-server')
-                return self.reply(200,{'identity':role,'gateway':self.app.gateway.mode,'model_provider':provider,'usage_url':getattr(model,'usage_url','https://gemini.google.com/usage')})
+                gw=self.app.gateway
+                return self.reply(200,{'identity':role,'gateway':gw.mode,'model_provider':provider,'usage_url':getattr(model,'usage_url','https://gemini.google.com/usage'),
+                                       'demo_no_login':os.environ.get('AGNTID_DEMO_NO_LOGIN')=='1','agntid_url':gw.url if gw.mode=='agntid' else None,'tool_prefix':gw.prefix if gw.mode=='agntid' else None})
             if path=='/api/scenarios': return self.reply(200,{'scenarios':list(SCENARIOS.values())})
             if path=='/api/snapshot':
                 snapshot=self.app.store.snapshot()
@@ -167,7 +169,7 @@ def main():
     parser=argparse.ArgumentParser(); parser.add_argument('--port',type=int,default=8765); parser.add_argument('--data-dir'); args=parser.parse_args()
     app=App(args.data_dir); server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler); server.app=app
     print(f'RupeeResolve sandbox: http://127.0.0.1:{server.server_port}',flush=True)
-    print('Enforcement: '+('LOCAL DEVELOPMENT GUARD — real AgntID deferred' if app.gateway.mode=='local' else 'CONFIGURED PROXY — runtime enforcement must be verified'),flush=True)
+    print('Enforcement: '+('LOCAL DEVELOPMENT GUARD — real AgntID deferred' if app.gateway.mode=='local' else f'AgntID runtime at {app.gateway.url} (tool prefix {app.gateway.prefix!r}, fail-closed)'),flush=True)
     for role in ('operator','reviewer-one','reviewer-two'): print(role+' login token: '+app.auth.keys[role],flush=True)
     try: server.serve_forever()
     except KeyboardInterrupt: pass

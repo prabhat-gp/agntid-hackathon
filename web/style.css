@@ -651,6 +651,9 @@ form > button { width: 100%; margin-top: 16px; }
 }
 .evidence-metrics span { display: block; font-family: var(--mono); font-size: 10px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .evidence-metrics strong { font-family: var(--mono); font-size: 14px; color: #fff; }
+.stats-strip { grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 12px 0 6px; }
+.stats-strip strong { font-size: 19px; }
+.stats-strip:empty { display: none; }
 
 /* Timeline & Tables */
 .technical-drawer { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }

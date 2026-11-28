@@ -1,21 +1,33 @@
 """TEST DOUBLE ONLY, never shown as AgntID. A minimal stand-in for the AgntID runtime's MCP endpoint so the
-AGNTID_GATEWAY=agntid path can be exercised without Docker. It mimics what we rely on from the real runtime:
-  - agntid_task_open / agntid_task_close, and every business call must carry a known agntid_task_id
+AGNTID_GATEWAY=agntid path can be exercised without Docker. It mimics the public SDK contract (agntid-python):
+  - agntid_task_open returns {"ok": true, "intent": {...}}; a reused task_id is rejected {"ok": false, "reason": "duplicate"}
+  - every business call must carry a known, open agntid_task_id
   - tools are exposed with a prefix (default "upi_") and forwarded upstream with the static API key
   - our X-Agntid-* headers are NOT forwarded (the real runtime makes its own upstream request)
-  - a simple access policy: principal_paise <= 1,000,000 and request_reversal / request_fraud_hold only for calling_agent=Resolution
-Denials are returned as isError results tagged 'fake AgntID runtime (test double)'.
+  - allowed results come back wrapped: {"__agntid_result": ..., "__agntid_policy_decision": {..., "correlation_id"}}
+  - denials are isError results carrying __agntid_error + __agntid_policy_decision (reason, policy_name, correlation_id)
+  - a simple access policy: principal_paise <= 1,000,000; request_reversal / request_fraud_hold only for calling_agent=Resolution
+  - optional review pause for chosen tools (review_tools), bound to the task and exact arguments, approved via approve_all()
 """
-import json, threading, urllib.request
+import itertools, json, threading, urllib.request
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 SOURCE = 'fake AgntID runtime (test double)'
 
 
 class FakeRuntime:
-    def __init__(self, upstream_url, api_key, prefix='upi_', principal_cap=1_000_000):
+    def __init__(self, upstream_url, api_key, prefix='upi_', principal_cap=1_000_000, review_tools=()):
         self.upstream_url, self.api_key, self.prefix, self.cap = upstream_url, api_key, prefix, principal_cap
-        self.tasks, self.log = {}, []
+        self.tasks, self.closed, self.log = {}, set(), []
+        self.review_tools, self.reviews = set(review_tools), {}
+        self._corr = itertools.count(1)
+
+    def corr(self):
+        return f'fake-corr-{next(self._corr)}'
+
+    def approve_all(self):
+        for review in self.reviews.values():
+            review['status'] = 'approved'
 
     def upstream(self, method, params, rpc_id=1):
         body = json.dumps({'jsonrpc': '2.0', 'id': rpc_id, 'method': method, 'params': params}).encode()
@@ -29,7 +41,15 @@ class FakeRuntime:
     def handle(self, body):
         method, params, rpc_id = body.get('method'), body.get('params') or {}, body.get('id')
         ok = lambda result: {'jsonrpc': '2.0', 'id': rpc_id, 'result': result}
-        deny = lambda reason: ok({'content': [{'type': 'text', 'text': json.dumps({'denied': reason, 'source': SOURCE})}], 'isError': True})
+        result_of = lambda payload: ok({'content': [{'type': 'text', 'text': json.dumps(payload)}], 'structuredContent': payload, 'isError': False})
+
+        def deny(reason, policy='fake-access-policy', review=None):
+            decision = {'allowed': False, 'reason': reason, 'policy_name': policy, 'correlation_id': self.corr()}
+            if review:
+                decision['intent_validation'] = {'verdict': 'review_required', 'verdict_reason': reason, 'review': review}
+            payload = {'__agntid_error': reason, '__agntid_policy_decision': decision, 'test_double': SOURCE}
+            return ok({'content': [{'type': 'text', 'text': json.dumps(payload)}], 'isError': True})
+
         if method == 'initialize':
             return ok({'protocolVersion': '2025-06-18', 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'fake-agntid', 'version': '0'}})
         if method == 'tools/list':
@@ -39,24 +59,38 @@ class FakeRuntime:
             return {'jsonrpc': '2.0', 'id': rpc_id, 'error': {'code': -32601, 'message': 'unknown'}}
         name, args = params.get('name', ''), dict(params.get('arguments') or {})
         if name == 'agntid_task_open':
+            if args['task_id'] in self.tasks or args['task_id'] in self.closed:
+                return result_of({'ok': False, 'reason': 'duplicate'})
             self.tasks[args['task_id']] = args
-            return ok({'content': [{'type': 'text', 'text': '{"opened": true}'}], 'isError': False})
+            return result_of({'ok': True, 'intent': {'prepared': False, 'reason': 'test double: no intent engine'}})
         if name == 'agntid_task_close':
-            self.tasks.pop(args.get('task_id'), None)
-            return ok({'content': [{'type': 'text', 'text': '{"closed": true}'}], 'isError': False})
+            if self.tasks.pop(args.get('task_id'), None) is not None:
+                self.closed.add(args.get('task_id'))
+            return result_of({'ok': True})
         task = args.pop('agntid_task_id', None)
         self.log.append((name, args.get('calling_agent'), task))
         if task not in self.tasks:
-            return deny('No open task for this call')
+            return deny('No open task for this call', policy='task-context')
         if not name.startswith(self.prefix):
-            return deny('Unknown tool')
+            return deny('Unknown tool', policy='catalog')
         tool = name[len(self.prefix):]
         if tool in ('request_reversal', 'request_fraud_hold') and args.get('calling_agent') != 'Resolution':
             return deny('Access policy: only Resolution may call ' + tool)
         if isinstance(args.get('principal_paise'), int) and args['principal_paise'] > self.cap:
             return deny('Access policy: principal_paise above cap')
-        result = self.upstream('tools/call', {'name': tool, 'arguments': args}, rpc_id)
-        return result
+        if name in self.review_tools:
+            key = (task, name, json.dumps(args, sort_keys=True))
+            review = self.reviews.setdefault(key, {'review_id': f'rev-{len(self.reviews) + 1}', 'status': 'pending'})
+            if review['status'] != 'approved':
+                return deny('Review required: high-impact action', policy='review-required',
+                            review={'review_id': review['review_id'], 'status': 'pending', 'outcome': 'review_required'})
+        upstream = self.upstream('tools/call', {'name': tool, 'arguments': args}, rpc_id)
+        result = upstream.get('result') or {}
+        if result.get('isError'):
+            return upstream   # upstream (local backstop) denial passes through unchanged
+        wrapped = {'__agntid_result': result.get('structuredContent'),
+                   '__agntid_policy_decision': {'allowed': True, 'correlation_id': self.corr()}}
+        return ok({'content': [{'type': 'text', 'text': json.dumps(wrapped)}], 'isError': False})
 
 
 def serve(runtime, port=0):

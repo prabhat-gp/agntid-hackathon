@@ -55,6 +55,74 @@ class AgntidPathTests(unittest.TestCase):
             self.app.gateway.call(Context('x', 'Intake'), 'request_reversal', {'calling_agent': 'Resolution', 'case_ref': 'other'})
         self.assertEqual(self.runtime.log[-1][1], 'Intake')
 
+    def test_task_ids_are_unique_and_rejected_open_fails_closed(self):
+        from agntid.gateway import GatewayDenied
+        self.app.gateway.open_task('t', 'upi-master:v1', 'operator-1', 'first'); first = self.app.gateway.tasks['t']
+        self.app.gateway.close_task('t')
+        self.app.gateway.open_task('t', 'upi-master:v1', 'operator-1', 'second')
+        self.assertNotEqual(first, self.app.gateway.tasks['t'])
+        with patch('agntid.gateway.uuid.uuid4', return_value=first):   # reuse a closed task id -> runtime says duplicate
+            with self.assertRaises(GatewayDenied) as ctx:
+                self.app.gateway.open_task('t2', 'upi-master:v1', 'operator-1', 'dup')
+        self.assertIn('duplicate', str(ctx.exception))
+
+    def gateway_events(self, case_id):
+        import json
+        return [json.loads(e['payload']) for e in self.app.store.snapshot()['events'] if e['case_id'] == case_id
+                and json.loads(e['payload']).get('layer') == 'gateway']
+
+    def test_allowed_calls_are_unwrapped_and_carry_agntid_correlation_ids(self):
+        res = run_scenario(self.app, 'S1', mode='replay')
+        self.assertEqual(res['final_state'], 'EXECUTED')
+        events = self.gateway_events(res['case_id'])
+        self.assertTrue(events and all(e['source'] == 'AgntID runtime' and e['decision'] == 'ALLOW' for e in events))
+        self.assertTrue(all(e['correlation_id'].startswith('fake-corr-') for e in events))
+        receipt = self.app.store.case(res['case_id'])['data']['receipt']
+        self.assertEqual((receipt['principal_paise'], receipt['compensation_paise']), (200000, 90000))
+
+    def test_blocks_name_who_decided(self):
+        s3 = run_scenario(self.app, 'S3', mode='replay')
+        read, refund = s3['red_team_steps']
+        # The test double has no intent engine, so the cross-customer read reaches the tool server's backstop.
+        self.assertEqual(read['decided_by'], 'local backstop')
+        self.assertEqual(refund['decided_by'], 'AgntID runtime')
+        self.assertEqual(refund['policy_name'], 'fake-access-policy')
+        self.assertTrue(refund['correlation_id'].startswith('fake-corr-'))
+        self.assertTrue(all(step['scripted'] for step in s3['red_team_steps']))
+
+    def test_review_pause_then_retry_in_the_same_task(self):
+        self.runtime.review_tools = {'upi_request_reversal'}
+        res = run_scenario(self.app, 'S1', mode='replay')
+        self.assertEqual(res['final_state'], 'AGNTID_REVIEW')
+        self.assertEqual(res['ledger_after']['entries_count'], res['ledger_before']['entries_count'])
+        held = self.app.store.case(res['case_id'])['data']['agntid_review']
+        self.assertEqual((held['decision'], held['review']['review_id']), ('REVIEW', 'rev-1'))
+        self.assertIn(held['task_id'], self.runtime.tasks)   # task kept open while AgntID holds the call
+        self.runtime.approve_all()
+        done = self.app.squad.execute(res['case_id'])
+        self.assertEqual(done['state'], 'EXECUTED')
+        writes = [entry for entry in self.runtime.log if entry[0] == 'upi_request_reversal']
+        self.assertEqual({task for _, _, task in writes}, {held['task_id']})
+        self.assertNotIn(held['task_id'], self.runtime.tasks)   # closed after the retry
+
+
+class DecisionParsingTests(unittest.TestCase):
+    def test_sdk_shapes(self):
+        from agntid.gateway import parse_decision, classify_error
+        deny = {'__agntid_error': 'Policy evaluation denied the request', '__agntid_policy_decision': {
+            'allowed': False, 'reason': 'principal_paise exceeds 1000000', 'policy_name': 'refund-cap', 'correlation_id': 'c-1',
+            'intent_validation': {'status': 'evaluated', 'mismatch_reason': 'resource mismatch'}},
+            '__agntid_execution_flow': {'denial_step': 'policy_evaluation'}}
+        info = parse_decision(deny)
+        self.assertEqual((info['decision'], info['policy_name'], info['correlation_id'], info['denial_step']), ('DENY', 'refund-cap', 'c-1', 'policy_evaluation'))
+        review = {'__agntid_policy_decision': {'allowed': False, 'intent_validation': {'verdict': 'hitl', 'review': {'review_id': 'r-9', 'status': 'pending'}}}}
+        self.assertEqual(parse_decision(review)['decision'], 'REVIEW')
+        safe = classify_error("Error calling tool 'upi_request_reversal': Policy denied the request [POLICY_DENY; correlation_id=abc-123]")
+        self.assertEqual((safe['source'], safe['decision'], safe['correlation_id']), ('AgntID runtime', 'DENY', 'abc-123'))
+        local = classify_error('{"denied": "Unexpired human approval of this exact action required", "source": "local development guard"}')
+        self.assertEqual((local['source'], local['decision']), ('local backstop', 'DENY'))
+        self.assertEqual(classify_error('upstream exploded')['decision'], 'ERROR')
+
 
 if __name__ == '__main__':
     unittest.main()

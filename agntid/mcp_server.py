@@ -7,7 +7,7 @@ Supports:
 - Stripping agntid_task_id / __agntid_* wire fields before typed tool validation
 - Optional catalog drift flag (--drift-demo / AGNTID_DRIFT_DEMO=1) for Scenario S6
 """
-import argparse, json, os, hmac
+import argparse, json, os, hmac, sys, time
 from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
@@ -71,6 +71,12 @@ class MCPHandler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def _log(self, line):
+        # One line per MCP request on stdout when run as a server (no secrets: the static key is never logged).
+        if not getattr(self.app, 'verbose', False):
+            return
+        print(time.strftime('%H:%M:%S') + ' ' + line, file=sys.stdout, flush=True)
+
     @property
     def app(self):
         return self.server.app
@@ -129,6 +135,15 @@ class MCPHandler(BaseHTTPRequestHandler):
         except Denied as exc:
             return self._reply(403, {'error': str(exc)})
 
+    def do_DELETE(self):
+        # Stateless server: there is no MCP session to terminate.
+        try:
+            self._check_host()
+            self._check_auth()
+            return self._reply(405, {'error': 'Stateless Streamable HTTP MCP server; no session to delete'})
+        except Denied as exc:
+            return self._reply(403, {'error': str(exc)})
+
     def do_POST(self):
         try:
             self._check_host()
@@ -138,8 +153,10 @@ class MCPHandler(BaseHTTPRequestHandler):
             body = self._read_json()
             return self._handle_rpc(body)
         except Denied as exc:
+            self._log(f'REJECTED {self.command} {self.path}: {exc}')
             return self._reply(403, {'error': str(exc)})
         except ValueError as exc:
+            self._log(f'BAD REQUEST: {exc}')
             return self._reply(400, {'error': str(exc)})
 
     def _handle_rpc(self, body):
@@ -147,10 +164,17 @@ class MCPHandler(BaseHTTPRequestHandler):
         method = body.get('method', '')
         params = body.get('params') or {}
 
-        if method == 'notifications/initialized':
-            return self._reply(202, {'ok': True})
+        if method.startswith('notifications/'):
+            self.send_response(202)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+
+        if method == 'ping':
+            return self._reply(200, {'jsonrpc': '2.0', 'id': rpc_id, 'result': {}})
 
         if method == 'initialize':
+            self._log(f"initialize from {(params.get('clientInfo') or {}).get('name', 'unknown client')}")
             return self._reply(200, {
                 'jsonrpc': '2.0',
                 'id': rpc_id,
@@ -162,6 +186,7 @@ class MCPHandler(BaseHTTPRequestHandler):
             })
 
         if method == 'tools/list':
+            self._log(f'tools/list ({len(tool_specs(self.app.drift_demo))} tools, drift_demo={self.app.drift_demo})')
             return self._reply(200, {
                 'jsonrpc': '2.0',
                 'id': rpc_id,
@@ -182,6 +207,7 @@ class MCPHandler(BaseHTTPRequestHandler):
                 if not isinstance(case_id, str) or not case_id or agent not in AGENTS:
                     raise Denied('Host-provided case and agent identity required')
                 result = self.app.tools.call(Context(case_id, agent), name, clean_args)
+                self._log(f'tools/call {name} agent={agent} case={case_id[:8]} -> backstop check passed')
                 return self._reply(200, {
                     'jsonrpc': '2.0',
                     'id': rpc_id,
@@ -192,6 +218,7 @@ class MCPHandler(BaseHTTPRequestHandler):
                     },
                 })
             except Denied as exc:
+                self._log(f'tools/call {name} agent={agent or "?"} case={str(case_id)[:8]} -> DENIED by local backstop: {exc}')
                 return self._reply(200, {
                     'jsonrpc': '2.0',
                     'id': rpc_id,
@@ -220,6 +247,7 @@ def main():
     app = MCPApp(data_dir=args.data_dir, api_key=args.api_key, drift_demo=args.drift_demo)
     if not app.api_key and args.host not in ('127.0.0.1', 'localhost', '::1'):
         parser.error('Refusing to bind a non-loopback host without --api-key / AGNTID_UPI_API_KEY')
+    app.verbose = True
     server = ThreadingHTTPServer((args.host, args.port), MCPHandler)
     server.app = app
     print(f'UPI MCP Server listening on http://{args.host}:{args.port}/mcp (drift_demo={app.drift_demo})', flush=True)
