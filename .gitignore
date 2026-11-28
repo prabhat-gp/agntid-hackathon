@@ -9,5 +9,8 @@ __pycache__/
 video/frames/
 video/stills/
 video/vo/*.wav
+video/vo/**/*.wav
+video/out/
+video/*.wav
 !video/vo/.keep
 *.mp4

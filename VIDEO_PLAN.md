@@ -48,6 +48,21 @@ On the old Mac everything is **already installed** (checked Nov 28). On any othe
 | Fonts (local files) | consistent rendering offline | download Instrument Serif, Inter, JetBrains Mono (Google Fonts, OFL) into `video/fonts/` | files present |
 | Kokoro TTS | the voice | **no install**: free Hugging Face space `hexgrad-kokoro-tts` (only narration text is sent) | `node video/engine/kok.mjs am_liam 1.1 /tmp/t.wav "test"` |
 
+**New MacBook (installed and smoke-tested Nov 28, ~12:30 IST):** Chrome 158 · Node 24 · ffmpeg/ffprobe **9.0.2** (Homebrew, libx264 + VideoToolbox; linked at `~/bin/ffmpeg`, `~/bin/ffprobe`) · `~/.venvs/reels` (Python 3.13, faster-whisper 1.2.1, PyAV pinned `<16`) · `~/.venvs/kokoro` (Python 3.12, **local Kokoro-82M 0.9.4** + espeak-ng 1.52: offline, same model/voices/markup as the HF space) · fonts in `video/fonts/` (OFL) · HF Kokoro space reachable. A 3 s test film went through every step (render → sheet → voice → words → SFX → music → mix → master −14.0 LUFS → encode, hardware decode bit-identical).
+
+**Engine additions (this Mac):**
+| Script | What it adds |
+|---|---|
+| `render.mjs --workers N` | N headless Chrome workers on interleaved frame slices (≈4× faster full renders) |
+| `kok_local.py` | `~/.venvs/kokoro/bin/python video/engine/kok_local.py am_liam 1.1 out.wav "<text>"`: offline drop-in for `kok.mjs` |
+| `music.py` | `~/.venvs/reels/bin/python video/engine/music.py music.wav <len> cues.json`: synthesised pad + pulse; `drops` (BLOCKED stamps), `build`, `swell` |
+| `mix.sh` | `zsh video/engine/mix.sh voice.wav sfx.wav music.wav mix.wav`: 48 kHz stereo, music side-chain ducked under the voice |
+| `shoot.mjs` | `node video/engine/shoot.mjs --url http://127.0.0.1:8766 --out x.png [--eval "<js>"]`: 3840×2160 captures of our dashboard in headless Chrome (no login, no screen-recording permission) |
+| `encode.sh` (fixed) | decode check now compares exact luma planes (the old `scale,format=gray` path reported ~57 dB for bit-identical decodes on ffmpeg 9.0) |
+| `sheet.py` (fixed) | tiles `t*.png` stills (render writes PNG) |
+
+**Captures, decided:** the film is mostly **generated scenes** in our own style, driven by the real evidence JSON (every correlation ID, reason, intent confidence and ₹ figure comes from today's AgntID runs). **Real AgntID portal screens** appear as proof cut-ins, captured through Claude in Chrome (screenshot + `zoom` close-ups saved as PNG; mouse parked outside; org name, avatar and runtime ID cropped or blurred). Our dashboard is captured with `shoot.mjs`. macOS `screencapture` needs the Screen Recording permission, so it is not used.
+
 **Voice fallbacks** (in order):
 1. **The user reads the voiceover** (≈3 min of recording on the Mac's mic, QuickTime → New Audio Recording).
 2. A macOS **Enhanced/Premium** voice (System Settings → Accessibility → Spoken Content → Manage Voices; never the default robotic voice).

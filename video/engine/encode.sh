@@ -1,6 +1,6 @@
 #!/bin/zsh
 # encode.sh <frames dir> <master.wav> <out.mp4>
-# 4K 9:16 reel → H.264 High@5.1 that every phone, Mac and YouTube decodes correctly.
+# Frames + master audio → H.264 High@5.1 that every phone, Mac and YouTube decodes correctly (1080p or 4K, 16:9 or 9:16).
 # Why these settings (2026-11-21): -tune animation at 2160x3840 made x264 pick level 6.0 with many reference frames;
 # hardware decoders (QuickTime, iPhone, VideoToolbox) then showed smeared, broken blocks on the TCP vs UDP reel
 # while the frames themselves were clean. ref=4 keeps it inside level 5.1's limits; 2 s keyframes help seeking.
@@ -17,7 +17,9 @@ LVL=$($FP -v error -select_streams v -show_entries stream=level -of csv=p=0 "$OU
 # Hardware-decode check: decode every frame with VideoToolbox (what QuickTime and iPhones use) and with the software
 # decoder, and compare. A correct file decodes identically (inf dB); the broken level-6 file showed smeared blocks here.
 LOG=$(mktemp)
-$FF -v error -hwaccel videotoolbox -i "$OUT" -i "$OUT" -lavfi "[0:v]scale=1920:1080,format=gray[a];[1:v]scale=1920:1080,format=gray[b];[a][b]psnr=stats_file=$LOG" -f null -
+# Compare the exact luma planes (no scaling or format conversion): on ffmpeg 9.0 the old "scale,format=gray" path
+# converted nv12 (hardware) and yuv420p (software) slightly differently and reported ~57 dB for bit-identical decodes.
+$FF -v error -hwaccel videotoolbox -hwaccel_output_format videotoolbox_vld -i "$OUT" -i "$OUT" -lavfi "[0:v]hwdownload,format=nv12,extractplanes=y[a];[1:v]extractplanes=y[b];[a][b]psnr=stats_file=$LOG" -f null -
 python3 -I -c "
 import re, sys
 v = [float(re.search(r'psnr_avg:([0-9.inf]+)', l).group(1).replace('inf', '99')) for l in open('$LOG')]
