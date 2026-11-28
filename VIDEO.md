@@ -63,7 +63,9 @@ Copy the engine scripts into `video/engine/` and adapt them; don't edit the orig
 
 ---
 
-## 4. AgntID film: draft outline (~4:00, 16:9)
+## 4. AgntID film: draft outline (**≤ 3:00 hard limit**, 16:9)
+
+Reviewers stop watching at 3:00. Put the strongest demo and the key finding in the first 60 s: the hook *is* S3 blocked by AgntID. Budget: hook 0:12 · turn 0:08 · setup 0:20 · attacks 0:60 · normal flow 0:35 · proof 0:20 · end 0:10 (~2:45). S6 is cut first.
 
 **About 70% AgntID portal, 30% our app.** AgntID is the star (README §1, §5).
 
@@ -103,7 +105,7 @@ Save screenshots to `video/captures/<scenario>/`, named by step. Use 1920×1080 
 
 ## 6. Deliverables
 
-- `video/agntid-demo.mp4`: the main film, 16:9, 3–5 min.
+- `video/agntid-demo.mp4`: the main film, 16:9, **≤ 3:00** (uploaded as unlisted YouTube by the user).
 - `video/thumbnail.png`.
 - `video/agntid-short.mp4`: 9:16, ≤60 s, built from the same scenes (after submission, for social posts).
 - `video/plan.md`: the approved script with the timings used.

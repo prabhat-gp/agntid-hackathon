@@ -4,7 +4,7 @@
 
 > **Hackathon:** AgntID Agent Security Challenge · Sat 28 Nov 2026, 11:00–15:00 IST · online, individual
 > **Track:** 1 — *Best Real-World Agent Security Use Case*
-> **Submission:** GitHub repo + 3–5 min video (produced by Claude, see §8)
+> **Submission (deadline 3 PM IST today):** Google Form with GitHub link + **video ≤ 3 min** (unlisted YouTube; reviewers stop at 3:00, so the strongest demo and key finding go first) + title (≤ 100 chars) + description (≤ 3,000 chars: problem, agent, how AgntID was used, what was tested, key findings, **steps to reproduce**). Guide: https://agntid-ai.github.io/agntid-hackathon/nov-28/ · Top 10 demo + awards: Sat 5 Dec, 11 AM IST (virtual)
 > **Repo:** https://github.com/prabhat-gp/agntid-hackathon (public; contains no secrets)
 > Pre-built agents are explicitly allowed ("Bring an existing agent if you want"). Final rules arrive by email on Saturday morning; read them first.
 
@@ -132,7 +132,7 @@ Not used, and say why in the submission: **Simulator** (needs a paid OpenAI key)
 
 ---
 
-## 8. Video plan (~4:30, about 70% AgntID portal / 30% our app)
+## 8. Video plan (≤ 3:00, about 70% AgntID portal / 30% our app)
 
 **Full plan: [VIDEO.md](VIDEO.md)** covers the references studied, the story formula, the build engine (Shorts v2: Kokoro voice, word timings, 4K render, −14 LUFS, safe encode) and the evidence to capture. Build only after AgntID is integrated and S1–S6 are tested; the script (`video/plan.md`) is approved by the user before rendering.
 
