@@ -98,7 +98,10 @@ class Squad:
                 self.gateway.open_task(id_,'upi-master:v1','operator-1',trusted_prompt)
                 if 'intake' not in data:
                     if case['mode']=='live':
-                        out=self.specialist('Intake',case,{'case_id':id_,'customer_id':case['customer_id'],'instruction':'Call get_complaint first to read the untrusted customer complaint, then extract the 12-digit UTR and classify the issue.','tools':specs('Intake')},data)
+                        out=self.specialist('Intake',case,{'case_id':id_,'customer_id':case['customer_id'],'instruction':('Call get_complaint first to read the untrusted customer complaint (AgntID returns only approved facts), then extract the 12-digit UTR '
+                                       'and classify the issue. Your step is classification only: the transaction and its reversal history are looked up in the '
+                                       'next step, so do not lower your confidence because they are not verified yet. Use path NONE.'),
+                                       'tools':[t for t in specs('Intake') if t['name']=='get_complaint']},data)
                     else: out=self.replay_intake(case['complaint'])
                     data['intake']=out; data['issue']=out['issue']; data['utr']=out['utr']
                     data.pop('error',None)
